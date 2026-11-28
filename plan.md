@@ -137,9 +137,9 @@ progress tracking, commit major changes, test RTL on the board).
 - [x] `plan.md` rewritten to verified state (this file)
 
 ### Phase 1: Canonical tree + core config + constraints
-- [ ] `fusesoc.core` fixed (final file list, part `xc7a100tcsg324-1`, arty_a7 target)
-- [ ] `constraints/arty_a7.xdc` rewritten with real ARTY A7 pins
-- [ ] `rtl/`, `riscv.core`, `riscv_arty_a7.xdc` removed after porting stubs
+- [x] `fusesoc.core` fixed (final file list, part `xc7a100tcsg324-1`, arty_a7 target)
+- [x] `constraints/arty_a7.xdc` rewritten with real ARTY A7 pins
+- [x] `rtl/`, `riscv.core`, `riscv_arty_a7.xdc` removed after porting stubs
 
 ### Phase 2: CPU core (RV64)
 - [ ] `register_file.vhdl` (64-bit, 2R1W, x0=0)
@@ -190,6 +190,10 @@ progress tracking, commit major changes, test RTL on the board).
 
 - **2026-11-26**: audited repo (prompt/plan/files mismatch report delivered).
 - **2026-11-28**: `.gitignore` committed (`5752454`); venv/fusesoc verified (2.4.7);
+  board detected via USB; Vivado settings64.csh sourcing fixed (libtinfo.so.5);
+  official Digilent pinout fetched; ARTY A7 USB host receptacle confirmed absent;
+  plan rewritten to verified state. Phase 1 committed: fusesoc.core fixed,
+  constraints/arty_a7.xdc rewritten with real pins, legacy rtl/ tree removed.
   board detected via USB; Vivado settings64.csh sourcing fixed (libtinfo.so.5);
   official Digilent pinout fetched; ARTY A7 USB host receptacle confirmed absent;
   plan rewritten to verified state.
