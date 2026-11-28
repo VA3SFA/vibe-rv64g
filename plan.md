@@ -1,0 +1,219 @@
+# VHDL RISC-V RV64G Core for Digilent ARTY A7 100T Board
+
+Task statement: `prompt.txt` (VHDL from scratch, RV64G RISC-V core + UART + USB Host +
+MMIO GPIO + JTAG + XADC with buffer, FuseSoC build using Xilinx tools at /opt/Xilinx
+after sourcing settings64.*, sample config in example/ never committed, plan file +
+progress tracking, commit major changes, test RTL on the board).
+
+## Verified Project State (2026-11-28)
+
+- **2026-11-26 audit**: repo had two parallel unimplemented trees (`src/` per plan.md +
+  `fusesoc.core`; `rtl/` per `riscv.core`), placeholder/stub RTL (no CPU core, 32-bit
+  instead of 64-bit, simplified UART/USB/JTAG/XADC, no XADC buffer), two wrong XDC
+  files, overstated checkboxes, zero commits. Everything below replaces that.
+- **Environment (verified)**:
+  - FuseSoC **2.4.7** + Edalize 0.6.8 installed in `.venv` (the venv exists for FuseSoC).
+  - Vivado **2021.1** at `/opt/Xilinx`; `settings64.csh` sources OK after adding a
+    `libtinfo.so.5` symlink into Vivado's lib dir (system only ships libtinfo.so.6).
+  - Board attached via USB: Digilent **FT2232H** present; `/dev/ttyUSB0` (FTDI ch A,
+    JTAG) and `/dev/ttyUSB1` (FTDI ch B, UART).
+  - Official Digilent pinout fetched (`Arty-A7-100-Master.xdc`, rev D/E) — replaces the
+    repo's wrong XDCs.
+- **Board facts that shaped the plan** (part `xc7a100tcsg324-1`):
+  - 100 MHz clock on **E3**; 4 switches (A8/C11/C10/A10); 4 mono LEDs (H5/J5/T9/T10,
+    active high); 4 RGB LEDs (12 pins, active high); 4 buttons (D9/C9/B9/B8, high when
+    pressed).
+  - USB-UART via FTDI ch B: FPGA TX = **D10**, FPGA RX = **A9**.
+  - **No USB host receptacle on the board** → USB host is a full-speed USB host
+    PHY/packet engine routed to **Pmod JD** (DP=D4, DM=D3); bus-powered devices need
+    external VBUS (documented limitation).
+  - On-board FTDI JTAG is reserved for Vivado configuration → **soft JTAG TAP on
+    Pmod JB** (TCK=E15, TMS=E16, TDI=D15, TDO=C15) with a 64-bit DR that peeks/pokes
+    system memory/MMIO.
+  - XADC aux channels wired to the ChipKit analog headers (VAUX 0/4/5/6/7/12/13/14/15).
+  - No RISC-V toolchain on host → test program is hand-assembled into
+    `prog/test_program.hex`.
+
+## Tooling Protocol
+
+- FuseSoC: run via the venv, e.g. `.venv/bin/fusesoc ...` (also `.venv/bin/activate`).
+- Xilinx tools: `source /opt/Xilinx/Vivado/2021.1/settings64.csh` (tcsh shell here)
+  **before any** vivado/xsct command.
+- Programming/test: Vivado hardware manager (open_hw_manager/connect_hw_server/
+  program_hw_devices) over the FT2232H; UART test via `/dev/ttyUSB1`.
+
+## Canonical Tree (decided 2026-11-28)
+
+- Keep the `src/` tree matching `plan.md` and `fusesoc.core`.
+- Peripheral stubs from `rtl/` are ported into `src/peripherals/` under the
+  `fusesoc.core` file names, then rewritten; `rtl/`, `riscv.core` and
+  `riscv_arty_a7.xdc` are removed.
+
+## File Structure (final)
+
+```
+.
+├── plan.md
+├── prompt.txt
+├── .gitignore
+├── example/                    (sample FuseSoC config; never committed)
+├── fusesoc.core
+├── constraints/
+│   └── arty_a7.xdc
+├── prog/
+│   └── test_program.hex        (hand-assembled RV64IM test program)
+└── src/
+    ├── core/
+    │   ├── rv64g_cpu.vhdl          (multi-cycle FSM CPU core)
+    │   ├── instruction_decoder.vhdl (full RV64I + M + A + Zicsr decode)
+    │   ├── alu.vhdl                (64-bit ADD/SUB/logic/shift/SLT/SLTU + branch flags)
+    │   ├── mul_div.vhdl            (M extension: 64-cycle mul + restoring division)
+    │   ├── csr.vhdl                (M-mode CSRs, traps, mret, machine timer IRQs)
+    │   ├── register_file.vhdl      (32 x 64-bit, 2R1W, x0 = 0)
+    │   └── memory_interface.vhdl   (load/store byte enables, sign/zero ext, alignment,
+    │                                AMO + LR/SC reservation)
+    ├── fabric/
+    │   ├── system_bus.vhdl         (single-driver mux, CPU + JTAG-bridge masters)
+    │   ├── memory.vhdl             (32 KiB BRAM program/data memory)
+    │   └── program_pkg.vhdl        (generated from prog/test_program.hex)
+    ├── peripherals/
+    │   ├── uart_controller.vhdl    (TX/RX 115200-8N1, MMIO regs)
+    │   ├── gpio_controller.vhdl    (mono/RGB LEDs, switches, buttons MMIO)
+    │   ├── jtag_controller.vhdl    (soft TAP on Pmod JB, DR peek/poke bridge)
+    │   ├── usb_host_controller.vhdl(FS USB host PHY/packet engine on Pmod JD)
+    │   └── xadc_controller.vhdl    (XADC primitive via DRP + 512-entry FIFO buffer)
+    └── top.vhdl
+```
+
+## MMIO Map
+
+| Region | Offset | Register |
+|---|---|---|
+| 0x00000000–0x00007FFF | — | BRAM program/data memory (32 KiB) |
+| 0x40000000 | +0x00 | UART TXDATA (write, bit 7:0) |
+| 0x40000000 | +0x04 | UART RXDATA (read, bit 7:0) |
+| 0x40000000 | +0x08 | UART STATUS: b0 tx_ready, b1 rx_valid, b2 rx_overrun |
+| 0x40000000 | +0x0C | UART CTRL (reserved) |
+| 0x40001000 | +0x00 | USB STATUS: b0 device present, b1 speed (1=FS), b2..7 FSM state |
+| 0x40001000 | +0x04 | USB CTRL (start/reset commands) |
+| 0x40001000 | +0x08 | USB buffer data read (pop) |
+| 0x40001000 | +0x0C | USB buffer count |
+| 0x40002000 | +0x00 | GPIO LED_OUT: b0..3 mono LEDs, b4..15 RGB (r/g/b per LED) |
+| 0x40002000 | +0x04 | GPIO SW_IN: b0..3 switches |
+| 0x40002000 | +0x08 | GPIO BTN_IN: b0..2 = btn1..btn3 |
+| 0x40003000 | +0x00 | JTAG STATUS (TAP state, DR handshake) |
+| 0x40003000 | +0x04 | JTAG CTRL |
+| 0x40004000 | +0x00 | XADC FIFO data read (pop; {sample[11:0], channel[3:0]}) |
+| 0x40004000 | +0x04 | XADC STATUS: fifo count, busy |
+| 0x40004000 | +0x08 | XADC CTRL (reserved) |
+| 0x40005000 | +0x00 | CLINT MTIME_LO |
+| 0x40005000 | +0x04 | CLINT MTIME_HI |
+| 0x40005000 | +0x08 | CLINT MTIMECMP_LO |
+| 0x40005000 | +0x0C | CLINT MTIMECMP_HI |
+| 0x40005000 | +0x10 | CLINT MSIP |
+
+## CPU Architecture & Extension Coverage
+
+- Multi-cycle FSM core (fetch → decode → execute → memory → writeback): simplest way
+  to be *correct*; performance is irrelevant for this test.
+- Register file 64-bit; all data paths 64-bit (RV64, not RV32).
+- Implemented now: **RV64I, M (mul/div), A (LR/SC/AMO), Zicsr, Zifencei** + machine-mode
+  CSRs/traps (mstatus/misa/mie/mip/mtvec/mtval/mepc/mcause/mscratch/mhartid,
+  mcycle/minstret), machine timer + software interrupts (mtime/mtimecmp/msip via CLINT
+  MMIO region), ECALL/EBREAK/WFI/MRET, misalignment traps.
+- Deferred (documented, see Limitations): F/D floating point (full RV64G conformance),
+  C compressed (optional; G does not include C), S/U privilege modes, PMP.
+
+## Phase Checklist
+
+### Phase 0: Setup & verification (2026-11-28)
+- [x] `.gitignore` committed (root commit `5752454`)
+- [x] FuseSoC verified in `.venv` (2.4.7)
+- [x] Board detected over USB; serial ports enumerated (`/dev/ttyUSB0`, `/dev/ttyUSB1`)
+- [x] Vivado `settings64.csh` sourcing fixed (libtinfo.so.5 symlink)
+- [x] Official ARTY A7-100 pinout fetched; repo XDCs identified as wrong
+- [x] USB host receptacle confirmed absent on ARTY A7 (USB host → Pmod JD)
+- [x] No RISC-V toolchain → hand-assembled test program path chosen
+- [x] `plan.md` rewritten to verified state (this file)
+
+### Phase 1: Canonical tree + core config + constraints
+- [ ] `fusesoc.core` fixed (final file list, part `xc7a100tcsg324-1`, arty_a7 target)
+- [ ] `constraints/arty_a7.xdc` rewritten with real ARTY A7 pins
+- [ ] `rtl/`, `riscv.core`, `riscv_arty_a7.xdc` removed after porting stubs
+
+### Phase 2: CPU core (RV64)
+- [ ] `register_file.vhdl` (64-bit, 2R1W, x0=0)
+- [ ] `alu.vhdl` (64-bit ADD/SUB/AND/OR/XOR/SLL/SRL/SRA/SLT/SLTU + branch compare flags)
+- [ ] `mul_div.vhdl` (64-cycle shift-add multiply + restoring division; MUL/MULH/MULHSU/
+      MULHU/DIV/DIVU/REM/REMU with spec edge cases)
+- [ ] `instruction_decoder.vhdl` (full RV64I + M + A + Zicsr decode, immediates per
+      spec, illegal-instruction detection)
+- [ ] `csr.vhdl` (M-mode CSRs, Zicsr ops, trap entry/exit, machine timer IRQs)
+- [ ] `memory_interface.vhdl` (load/store byte enables, sign/zero extension, alignment
+      traps, AMO + LR/SC reservation)
+- [ ] `rv64g_cpu.vhdl` (multi-cycle FSM core tying it together)
+
+### Phase 3: Fabric, memory, peripherals, top
+- [ ] `system_bus.vhdl` (single-driver mux, 2 masters, MMIO decode)
+- [ ] `memory.vhdl` + generated `program_pkg.vhdl` (32 KiB BRAM, program init)
+- [ ] `uart_controller.vhdl` (TX/RX 115200-8N1, MMIO)
+- [ ] `gpio_controller.vhdl` (LEDs/RGB/switches/buttons MMIO)
+- [ ] `jtag_controller.vhdl` (soft TAP on Pmod JB, DR peek/poke bridge)
+- [ ] `usb_host_controller.vhdl` (FS USB host PHY/packet engine on Pmod JD)
+- [ ] `xadc_controller.vhdl` (XADC primitive via DRP + FIFO buffer)
+- [ ] `top.vhdl` (full integration)
+
+### Phase 4: Program & build
+- [ ] `prog/test_program.hex` hand-assembled (UART hello + switch→LED mirror + timer
+      ISR blink + XADC temp/VCCINT decimal printout exercising MUL/DIV/REM)
+- [ ] `program_pkg.vhdl` generated from the hex
+- [ ] Bitstream built via `fusesoc run --target arty_a7 riscv_core` (venv fusesoc +
+      sourced settings64.csh)
+
+### Phase 5: Board test
+- [ ] Bitstream programmed via Vivado hw manager
+- [ ] UART hello verified on `/dev/ttyUSB1`
+- [ ] Switch→LED mirror verified
+- [ ] Timer-interrupt blink verified
+- [ ] XADC temperature/VCCINT values verified sane
+- [ ] USB host controller status path verified (full test needs external wiring)
+- [ ] JTAG TAP DR peek/poke verified (needs Pmod wiring)
+- [ ] Results recorded in this file
+
+### Phase 6: Deferred (documented, not started)
+- [ ] F/D floating point (full RV64G conformance)
+- [ ] C compressed instructions (optional; G does not include C)
+- [ ] S/U privilege modes, PMP
+- [ ] Full USB enumeration of arbitrary devices (controller-level only now)
+
+## Progress Log
+
+- **2026-11-26**: audited repo (prompt/plan/files mismatch report delivered).
+- **2026-11-28**: `.gitignore` committed (`5752454`); venv/fusesoc verified (2.4.7);
+  board detected via USB; Vivado settings64.csh sourcing fixed (libtinfo.so.5);
+  official Digilent pinout fetched; ARTY A7 USB host receptacle confirmed absent;
+  plan rewritten to verified state.
+
+## Board Test Procedure
+
+1. `source /opt/Xilinx/Vivado/2021.1/settings64.csh` then run Vivado batch TCL:
+   open_hw_manager → connect_hw_server → open_hw_target →
+   `set_property PROGRAM.FILE <bit>` → `program_hw_devices`.
+2. UART: read `/dev/ttyUSB1` (115200 8N1), expect `ARTY RV64 OK` + XADC readings.
+3. Switches→LEDs: toggle `sw[0..3]`, mono LEDs mirror (visual).
+4. Timer blink: RGB LED pattern changes periodically (timer interrupt + ISR).
+5. XADC: printed temperature/VCCINT sane (~25–40 °C, ~1.0 V).
+6. USB host: STATUS register shows detection FSM state (needs external wiring for a
+   real device test).
+7. JTAG TAP: DR peek/poke bridge implemented; needs Pmod wiring + a host TAP driver.
+
+## Known Limitations & Risks
+
+- `ftdi_sio` may claim the FT2232H JTAG interface; if hw_manager fails to open,
+  `sudo rmmod ftdi_sio` is needed (requires your password) — handled at programming time.
+- Vivado synthesis/impl may hit timing or DRC issues; iterate as needed.
+- USB host full test needs external wiring (VBUS 5V + USB device on Pmod JD);
+  controller-level status verified only.
+- Hand-assembled program verified by careful offset accounting; board bugs are fixed
+  iteratively.
+- F/D floating point deferred (documented) — RV64G full conformance is the remaining gap.
