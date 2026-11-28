@@ -142,9 +142,9 @@ progress tracking, commit major changes, test RTL on the board).
 - [x] `rtl/`, `riscv.core`, `riscv_arty_a7.xdc` removed after porting stubs
 
 ### Phase 2: CPU core (RV64)
-- [ ] `register_file.vhdl` (64-bit, 2R1W, x0=0)
-- [ ] `alu.vhdl` (64-bit ADD/SUB/AND/OR/XOR/SLL/SRL/SRA/SLT/SLTU + branch compare flags)
-- [ ] `mul_div.vhdl` (64-cycle shift-add multiply + restoring division; MUL/MULH/MULHSU/
+- [x] `register_file.vhdl` (64-bit, 2R1W, x0=0)
+- [x] `alu.vhdl` (64-bit ADD/SUB/AND/OR/XOR/SLL/SRL/SRA/SLT/SLTU + branch compare flags)
+- [x] `mul_div.vhdl` (64-cycle shift-add multiply + restoring division; MUL/MULH/MULHSU/
       MULHU/DIV/DIVU/REM/REMU with spec edge cases)
 - [ ] `instruction_decoder.vhdl` (full RV64I + M + A + Zicsr decode, immediates per
       spec, illegal-instruction detection)
