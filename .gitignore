@@ -1,0 +1,32 @@
+# Example directory — sample FuseSoC config supplied by the task prompt; never commit it
+example/
+
+# Python virtualenv and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# FuseSoc build output
+build/
+
+# Xilinx Vivado / tool artifacts (use `git add -f` for anything worth keeping)
+*.jou
+*.log
+*.pb
+*.str
+*.hdf
+*.meminfo
+*.wdb
+*.wdf
+*.bak
+*.orig
+*.bit
+
+# Editor and OS junk
+*.swp
+.DS_Store
+
+# OpenCode session transcript written into the project directory
+session-*.md
