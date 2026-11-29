@@ -114,7 +114,9 @@ begin
                         end if;
 
                     when DIV_RUN =>
-                        rem_nxt := remr(63 downto 0) & a_mag(63 - to_integer(step));
+                        -- shift remainder left by 1 and append current dividend bit
+                        rem_nxt(0)        := a_mag(63 - to_integer(step));
+                        rem_nxt(64 downto 1) := remr(63 downto 0);
                         if rem_nxt >= resize(b_mag, 65) then
                             remr <= rem_nxt - resize(b_mag, 65);
                             quo(63 - to_integer(step)) <= '1';

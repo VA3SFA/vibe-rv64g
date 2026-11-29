@@ -83,12 +83,10 @@ begin
     process(instruction)
         variable imm32  : std_logic_vector(31 downto 0);
         variable imm64  : std_logic_vector(63 downto 0);
-        variable amo_ok : std_logic;
     begin
         -- defaults
         imm32     := (others => '0');
         imm64     := (others => '0');
-        amo_ok    := '0';
         alu_op    <= ALU_ADD;
         amo_op    <= (others => '0');
         amo_width <= '0';
@@ -103,7 +101,8 @@ begin
             when OPC_LOAD =>
                 is_load <= '1';
                 alu_op  <= ALU_ADD;
-                imm32(31 downto 20) := instruction(31 downto 20);
+                imm32(11 downto 0) := instruction(31 downto 20);
+                imm32(31 downto 12) := (others => instruction(31));
                 if instruction(14 downto 12) = "111" then
                     is_illegal <= '1';
                 end if;
@@ -120,28 +119,77 @@ begin
 
             when OPC_OPIMM =>
                 is_alu_imm <= '1';
-                imm32(31 downto 20) := instruction(31 downto 20);
                 case instruction(14 downto 12) is
-                    when "000" => alu_op <= ALU_ADD;
+                    when "000" =>
+                        if instruction(31 downto 25) = "0000000" then
+                            alu_op <= ALU_ADD;
+                            imm32(11 downto 0) := instruction(31 downto 20);
+                            imm32(31 downto 12) := (others => instruction(31));
+                        else
+                            is_illegal <= '1';
+                        end if;
                     when "001" =>
                         if instruction(31 downto 25) = "0000000" then
                             alu_op <= ALU_SLL;
+                            imm32(4 downto 0) := instruction(24 downto 20);
+                            imm32(31 downto 5) := (others => '0');
                         else
                             is_illegal <= '1';
                         end if;
-                    when "010" => alu_op <= ALU_SLT;
-                    when "011" => alu_op <= ALU_SLTU;
-                    when "100" => alu_op <= ALU_XOR;
+                    when "010" =>
+                        if instruction(31 downto 25) = "0000000" then
+                            alu_op <= ALU_SLT;
+                            imm32(11 downto 0) := instruction(31 downto 20);
+                            imm32(31 downto 12) := (others => instruction(31));
+                        else
+                            is_illegal <= '1';
+                        end if;
+                    when "011" =>
+                        if instruction(31 downto 25) = "0000000" then
+                            alu_op <= ALU_SLTU;
+                            imm32(11 downto 0) := instruction(31 downto 20);
+                            imm32(31 downto 12) := (others => instruction(31));
+                        else
+                            is_illegal <= '1';
+                        end if;
+                    when "100" =>
+                        if instruction(31 downto 25) = "0000000" then
+                            alu_op <= ALU_XOR;
+                            imm32(11 downto 0) := instruction(31 downto 20);
+                            imm32(31 downto 12) := (others => instruction(31));
+                        else
+                            is_illegal <= '1';
+                        end if;
                     when "101" =>
                         if instruction(31 downto 25) = "0000000" then
                             alu_op <= ALU_SRL;
+                            imm32(4 downto 0) := instruction(24 downto 20);
+                            imm32(31 downto 5) := (others => '0');
                         elsif instruction(31 downto 25) = "0100000" then
                             alu_op <= ALU_SRA;
+                            imm32(4 downto 0) := instruction(24 downto 20);
+                            imm32(31 downto 5) := (others => '0');
                         else
                             is_illegal <= '1';
                         end if;
-                    when "110" => alu_op <= ALU_OR;
-                    when "111" => alu_op <= ALU_AND;
+                    when "110" =>
+                        if instruction(31 downto 25) = "0000000" then
+                            alu_op <= ALU_OR;
+                            imm32(11 downto 0) := instruction(31 downto 20);
+                            imm32(31 downto 12) := (others => instruction(31));
+                        else
+                            is_illegal <= '1';
+                        end if;
+                    when "111" =>
+                        if instruction(31 downto 25) = "0000000" then
+                            alu_op <= ALU_AND;
+                            imm32(11 downto 0) := instruction(31 downto 20);
+                            imm32(31 downto 12) := (others => instruction(31));
+                        else
+                            is_illegal <= '1';
+                        end if;
+                    when others =>
+                        is_illegal <= '1';
                 end case;
 
             when OPC_AUIPC =>
@@ -151,30 +199,12 @@ begin
                 imm32(11 downto 0)  := (others => '0');
 
             when OPC_AMO =>
+                -- RV64I + M + Zicsr + Zifencei are implemented; the A extension
+                -- (LR/SC/AMO) is NOT implemented in this core, so all A
+                -- instructions are illegal.
                 is_amo <= '1';
-                alu_op <= ALU_ADD;
                 amo_op <= instruction(29 downto 25);
-                if instruction(31 downto 30) = "01" then
-                    amo_width <= '0';                            -- .W
-                    amo_ok    := '1';
-                elsif instruction(31 downto 30) = "10" then
-                    amo_width <= '1';                            -- .D
-                    amo_ok    := '1';
-                end if;
-                case instruction(29 downto 25) is
-                    when "00000" | "00001" | "00010" | "00100" | "01000" |
-                         "01100" | "10000" | "10100" | "11000" | "11100" =>
-                        null;
-                    when others =>
-                        amo_ok := '0';
-                end case;
-                if instruction(29 downto 25) = "00000" and
-                   instruction(24 downto 20) /= "00000" then
-                    amo_ok := '0';                               -- LR requires rs2 = x0
-                end if;
-                if amo_ok = '0' then
-                    is_illegal <= '1';
-                end if;
+                is_illegal <= '1';
 
             when OPC_OP =>
                 if instruction(31 downto 25) = "0000001" then
@@ -270,7 +300,8 @@ begin
                 imm32(31 downto 21) := (others => instruction(31));
 
             when OPC_JALR =>
-                imm32(31 downto 20) := instruction(31 downto 20);
+                imm32(11 downto 0) := instruction(31 downto 20);
+                imm32(31 downto 12) := (others => instruction(31));
                 if instruction(14 downto 12) = "000" then
                     is_jalr <= '1';
                     alu_op  <= ALU_ADD;
@@ -305,11 +336,12 @@ begin
                         end if;
                     when "001" | "010" | "011" | "101" | "110" | "111" =>
                         is_csr <= '1';
-                        -- Zicsr rule: CSRRS/CSRRC/CSRRSI/CSRRCI need rd!=0 or rs1!=0
-                        if instruction(14 downto 12) /= "001" and
-                           instruction(11 downto 7) = "00000" and
-                           instruction(19 downto 15) = "00000" then
-                            is_illegal <= '1';
+                        -- immediate CSR ops carry the 5-bit uimm in the rs1 field
+                        if instruction(14 downto 12) = "101" or
+                           instruction(14 downto 12) = "110" or
+                           instruction(14 downto 12) = "111" then
+                            imm32(4 downto 0)  := instruction(19 downto 15);
+                            imm32(31 downto 5) := (others => '0');
                         end if;
                     when others =>
                         is_illegal <= '1';
