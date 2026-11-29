@@ -2,9 +2,12 @@
 # Derived from the official Digilent "Arty-A7-100-Master.xdc" (board rev D/E).
 # Port names match src/top.vhdl.
 
-# 100 MHz system clock
+# 100 MHz system clock (board oscillator on E3)
 set_property -dict { PACKAGE_PIN E3  IOSTANDARD LVCMOS33 } [get_ports { clk }]
-create_clock -period 10.000 -name sys_clk [get_ports { clk }]
+create_clock -period 10.000 -name src_clk [get_ports { clk }]
+
+# 50 MHz core clock (divide-by-2 pre-scaler in top.vhdl)
+create_generated_clock -name core_clk -source [get_ports { clk }] -divide_by 2 [get_nets { core_clk }]
 
 # Buttons: btn[0] = CPU reset (debounced in top), btn[1..3] = GPIO MMIO inputs
 set_property -dict { PACKAGE_PIN D9  IOSTANDARD LVCMOS33 } [get_ports { btn[0] }]

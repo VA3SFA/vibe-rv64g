@@ -4,21 +4,21 @@ name: ::riscv_core:0
 filesets:
     rtl:
         files:
-            - src/core/rv64g_cpu.vhdl            : {file_type: vhdlSource-2008}
-            - src/core/instruction_decoder.vhdl  : {file_type: vhdlSource-2008}
+            - src/core/register_file.vhdl        : {file_type: vhdlSource-2008}
             - src/core/alu.vhdl                  : {file_type: vhdlSource-2008}
             - src/core/mul_div.vhdl              : {file_type: vhdlSource-2008}
+            - src/core/instruction_decoder.vhdl  : {file_type: vhdlSource-2008}
             - src/core/csr.vhdl                  : {file_type: vhdlSource-2008}
-            - src/core/register_file.vhdl        : {file_type: vhdlSource-2008}
             - src/core/memory_interface.vhdl     : {file_type: vhdlSource-2008}
-            - src/fabric/system_bus.vhdl         : {file_type: vhdlSource-2008}
-            - src/fabric/memory.vhdl             : {file_type: vhdlSource-2008}
+            - src/core/rv64g_cpu.vhdl            : {file_type: vhdlSource-2008}
             - src/fabric/program_pkg.vhdl        : {file_type: vhdlSource-2008}
             - src/peripherals/uart_controller.vhdl     : {file_type: vhdlSource-2008}
             - src/peripherals/gpio_controller.vhdl     : {file_type: vhdlSource-2008}
             - src/peripherals/jtag_controller.vhdl     : {file_type: vhdlSource-2008}
             - src/peripherals/usb_host_controller.vhdl : {file_type: vhdlSource-2008}
             - src/peripherals/xadc_controller.vhdl     : {file_type: vhdlSource-2008}
+            - src/fabric/memory.vhdl             : {file_type: vhdlSource-2008}
+            - src/fabric/system_bus.vhdl         : {file_type: vhdlSource-2008}
             - src/top.vhdl                       : {file_type: vhdlSource-2008}
         logical_name: riscv_core
 

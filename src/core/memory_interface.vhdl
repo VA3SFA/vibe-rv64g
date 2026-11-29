@@ -12,9 +12,11 @@
 -- started); this module defensively reports `misaligned` as well.
 --
 -- Bus contract:
---   - byte_en[i] = '1' selects byte at (bus_addr+i). For reads, only the bytes
---     selected by the CPU are used; for writes, only those bytes are written.
---     Byte i corresponds to wdata[8*i+7 .. 8*i] / rdata[8*i+7 .. 8*i].
+--   - for reads, the bus returns the 64-bit aligned cell containing byte addr
+--     (ready='1' next cycle); this module extracts the width-requested bytes
+--     at byte offset (addr & 7) from that cell
+--   - for writes, byte_en[i] = '1' selects byte at (bus_addr+i) within the cell
+--     (all bytes of a legal access stay in the same cell)
 
 library ieee;
 use ieee.std_logic_1164.all;
@@ -86,31 +88,35 @@ architecture rtl of memory_interface is
         return b;
     end function;
 
-    function extract(d : std_logic_vector(63 downto 0); w : std_logic_vector(1 downto 0);
-                     se : std_logic) return std_logic_vector is
+    function extract(cell : std_logic_vector(63 downto 0); off : natural;
+                     w : std_logic_vector(1 downto 0); se : std_logic) return std_logic_vector is
         variable result : std_logic_vector(63 downto 0) := (others => '0');
-        variable n : integer;
     begin
         case w is
             when "00" =>
-                n := 8;
-                result(7 downto 0) := d(7 downto 0);
+                result(7 downto 0) := cell(8*off+7 downto 8*off);
+                if se = '1' then
+                    for i in 8 to 63 loop
+                        result(i) := cell(8*off+7);
+                    end loop;
+                end if;
             when "01" =>
-                n := 16;
-                result(15 downto 0) := d(15 downto 0);
+                result(15 downto 0) := cell(8*off+15 downto 8*off);
+                if se = '1' then
+                    for i in 16 to 63 loop
+                        result(i) := cell(8*off+15);
+                    end loop;
+                end if;
             when "10" =>
-                n := 32;
-                result(31 downto 0) := d(31 downto 0);
+                result(31 downto 0) := cell(8*off+31 downto 8*off);
+                if se = '1' then
+                    for i in 32 to 63 loop
+                        result(i) := cell(8*off+31);
+                    end loop;
+                end if;
             when others =>
-                n := 64;
-                result := d;
+                result := cell;
         end case;
-        if se = '1' and n < 64 then
-            -- sign-extend the extracted n-bit field to 64 bits
-            for i in n to 63 loop
-                result(i) := d(n - 1);
-            end loop;
-        end if;
         return result;
     end function;
 
@@ -166,7 +172,7 @@ begin
                     when BUSY =>
                         if bus_ready = '1' then
                             -- capture the extracted data (for loads) and complete
-                            data_r    <= extract(bus_rdata, width_r, sign_ext_r);
+                            data_r    <= extract(bus_rdata, to_integer(unsigned(addr_r(2 downto 0))), width_r, sign_ext_r);
                             done_r    <= '1';
                             state_reg <= IDLE;
                         end if;
