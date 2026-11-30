@@ -30,3 +30,6 @@ build/
 
 # OpenCode session transcript written into the project directory
 session-*.md
+
+# Simulation output
+xsim.dir/

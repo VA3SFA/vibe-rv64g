@@ -28,7 +28,7 @@
 --   0xB00 mcycle   : read-only cycle counter
 --   0xB02 minstret : read-only instruction counter; incremented via instr_exec
 --   0xBDF mtime     : read-only (fabric CLINT)
---   0x14D0 mtimecmp : W/R
+--   0x4D0 mtimecmp : W/R
 --   0xF14 mhartid  : read-only, returns 0
 
 library ieee;
@@ -168,7 +168,7 @@ begin
                         when x"341"  => supported := '1'; writable := '1';  -- mepc
                         when x"342"  => supported := '1'; writable := '1';  -- mcause
                         when x"344"  => supported := '1'; writable := '1';  -- mip
-                        when x"14D0" => supported := '1'; writable := '1';  -- mtimecmp
+                        when x"4D0" => supported := '1'; writable := '1';  -- mtimecmp
                         -- read-only CSRs: supported for reads, NOT for writes
                         when x"301" => supported := '1'; writable := '0';
                         when x"343" => supported := '1'; writable := '0';
@@ -201,7 +201,7 @@ begin
                         when x"B00"  => get := mcycle;
                         when x"B02"  => get := minstret;
                         when x"BDF"  => get := unsigned(mtime);
-                        when x"14D0" => get := mtimecmp;
+                        when x"4D0" => get := mtimecmp;
                         when x"F14"  => get := mhartid;
                         when others  => get := (others => '0');
                     end case;
@@ -219,7 +219,7 @@ begin
                                     when x"341"  => mepc <= wr_val;
                                     when x"342"  => mcause <= wr_val;
                                     when x"344"  => mip <= wr_val and not to_unsigned(128, 64);  -- MTIP preserved
-                                    when x"14D0" => mtimecmp <= wr_val;
+                                    when x"4D0" => mtimecmp <= wr_val;
                                     when others => null;
                                 end case;
                             -- conditional forms (CSRRS/CSRRC/CSRRSI/CSRRCI):
@@ -235,7 +235,7 @@ begin
                                         when x"341"  => mepc <= mepc or wr_val;
                                         when x"342"  => mcause <= mcause or wr_val;
                                         when x"344"  => mip <= (mip or wr_val) and not to_unsigned(128, 64);
-                                        when x"14D0" => mtimecmp <= mtimecmp or wr_val;
+                                        when x"4D0" => mtimecmp <= mtimecmp or wr_val;
                                         when others => null;
                                     end case;
                                 else
@@ -248,7 +248,7 @@ begin
                                         when x"341"  => mepc <= mepc and not wr_val;
                                         when x"342"  => mcause <= mcause and not wr_val;
                                         when x"344"  => mip <= (mip and not wr_val) and not to_unsigned(128, 64);
-                                        when x"14D0" => mtimecmp <= mtimecmp and not wr_val;
+                                        when x"4D0" => mtimecmp <= mtimecmp and not wr_val;
                                         when others => null;
                                     end case;
                                 end if;

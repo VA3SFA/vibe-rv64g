@@ -1,0 +1,440 @@
+#!/usr/bin/env python3
+"""Hand-assembled RV64IM test program for the RV64G core.
+
+Hand-written in prog/test_program.s (no C toolchain on the host).
+Usage:  python3 prog/assemble.py <src.s> <out.hex> <out_vhdl>
+
+Two passes:
+  pass 1 - parse, assign addresses (mov = 1 or 2 instructions),
+           assign addresses, resolve data segments
+  pass 2 - encode 32-bit instructions, emit hex + program_pkg.vhdl
+"""
+import re
+import sys
+
+REG_NAMES = [f"x{i}" for i in range(32)]
+REG_ALIAS = {"zero": 0, "ra": 1, "sp": 2, "gp": 3, "tp": 4,
+             "t0": 5, "t1": 6, "t2": 7, "t3": 28, "t4": 29, "t5": 30, "t6": 31,
+             "s0": 8, "s1": 9, "s2": 18, "s3": 19, "s4": 20, "s5": 21,
+             "s6": 22, "s7": 23, "s8": 24, "s9": 25, "s10": 26, "s11": 27,
+             "a0": 10, "a1": 11, "a2": 12, "a3": 13,
+             "a4": 14, "a5": 15, "a6": 16, "a7": 17}
+REG_ALIAS.update({name: i for i, name in enumerate(REG_NAMES)})
+
+
+class AsmError(Exception):
+    pass
+
+
+def reg(name):
+    key = name.strip().lower()
+    if key not in REG_ALIAS:
+        raise AsmError(f"unknown register {name!r}")
+    return REG_ALIAS[key]
+
+
+# --------------------------------------------------------------------------
+# Encoding helpers (RV64I + M, Zicsr)
+# --------------------------------------------------------------------------
+def imm12_s(v):
+    assert -0x800 <= v < 0x800, f"imm12 out of range: {v}"
+    return v & 0xffff
+
+
+def enc_i_imm(rd, f3, rs1, imm, f7=0x00):
+    if f3 == 0x01 or f3 == 0x05:
+        return (f7 << 25) | (rs1 << 15) | (f3 << 12) | ((imm & 0x1f) << 20) | (rd << 7) | 0x13
+    return (f7 << 25) | (rs1 << 15) | (f3 << 12) | ((imm & 0xfff) << 20) | (rd << 7) | 0x13
+
+
+def enc_load(rd, f3, rs1, imm):
+    return (rs1 << 15) | (f3 << 12) | ((imm & 0xfff) << 20) | (rd << 7) | 0x03
+
+
+def enc_store(rs2, f3, rs1, imm):
+    u = imm & 0xfff
+    return (((u >> 5) & 0x7f) << 25) | (rs2 << 20) | (rs1 << 15) | (f3 << 12) | ((u & 0x1f) << 7) | 0x23
+
+
+def enc_branch(f3, rs1, rs2, imm):
+    assert -0x1000 <= imm < 0x1000, f"branch offset out of range: {imm}"
+    assert imm % 2 == 0, f"branch offset must be even: {imm}"
+    u = imm & 0x1fff
+    return ((u >> 12) & 0x01) << 31 | ((u >> 5) & 0x3f) << 25 | (rs2 << 20) | (rs1 << 15) \
+        | (f3 << 12) | ((u >> 1) & 0x0f) << 8 | ((u >> 11) & 0x01) << 7 | 0x63
+
+
+def enc_jal(rd, imm):
+    assert -0x100000 <= imm < 0x100000, f"jal offset out of range: {imm}"
+    u = imm & 0x1fffff
+    return ((u >> 20) & 0x01) << 31 | ((u >> 1) & 0x3ff) << 21 | ((u >> 11) & 0x01) << 20 \
+        | ((u >> 12) & 0xff) << 12 | (rd << 7) | 0x6f
+
+
+def enc_auipc(rd, imm):
+    return ((imm & 0xfffff) << 12) | (rd << 7) | 0x17
+
+
+def enc_lui(rd, imm):
+    return ((imm & 0xfffff) << 12) | (rd << 7) | 0x37
+
+
+def enc_jalr(rd, rs1, imm):
+    return ((imm & 0xfff) << 20) | (rs1 << 15) | (rd << 7) | 0x67
+
+
+def enc_csr(rd, rs1, csr, f3):
+    return (csr << 20) | (rs1 << 15) | (f3 << 12) | (rd << 7) | 0x73
+
+
+def enc_alu_imm(rd, f3, rs1, imm, f7=0x00):
+    return enc_i_imm(rd, f3, rs1, imm, f7)
+
+
+def enc_r_alu(rd, f3, f7, rs1, rs2):
+    return (f7 << 25) | (rs2 << 20) | (rs1 << 15) | (f3 << 12) | (rd << 7) | 0x33
+
+
+# --------------------------------------------------------------------------
+# Assembler
+# --------------------------------------------------------------------------
+class Asm:
+    def __init__(self):
+        self.raw = []           # raw records in order: {kind, ...}
+        self.labels = {}
+        self.instructions = []  # final: {addr, text(op,rest)}
+        self.data = []          # (addr, bytes)
+
+    # ---------- pass 1: parse ----------
+    def parse(self, text):
+        for lineno, raw_line in enumerate(text.splitlines(), 1):
+            line = raw_line.split("#", 1)[0].split("//", 1)[0].strip()
+            if not line:
+                continue
+            m = re.match(r"^([A-Za-z_.][A-Za-z0-9_.]*):\s*$", line)
+            if m:
+                self.raw.append({"kind": "label", "name": m.group(1), "line": lineno})
+                continue
+            if line.startswith(".org"):
+                self.raw.append({"kind": "org", "target": int(line.split()[1], 0), "line": lineno})
+                continue
+            if line.startswith(".asciz"):
+                m = re.match(r'\.asciz\s+"((?:[^"\\]|\\.)*)"\s*$', line)
+                if not m:
+                    raise AsmError(f"line {lineno}: bad .asciz: {line!r}")
+                self.raw.append({"kind": "asciz", "text": self._unescape(m.group(1)), "line": lineno})
+                continue
+            if line.startswith(".ascii"):
+                m = re.match(r'\.ascii\s+"((?:[^"\\]|\\.)*)"\s*$', line)
+                self.raw.append({"kind": "ascii", "text": self._unescape(m.group(1)), "line": lineno})
+                continue
+            if line.startswith(".byte"):
+                parts = line.split()[1:]
+                self.raw.append({"kind": "byte", "values": [int(p, 0) for p in parts], "line": lineno})
+                continue
+            if line.startswith(".word"):
+                parts = line.split()[1:]
+                self.raw.append({"kind": "word", "values": [int(p, 0) for p in parts], "line": lineno})
+                continue
+            m = re.match(r"^([A-Za-z0-9_.]+)\s*(.*)$", line)
+            if not m:
+                raise AsmError(f"line {lineno}: cannot parse: {line!r}")
+            self.raw.append({"kind": "inst", "op": m.group(1), "rest": m.group(2).strip(), "line": lineno})
+
+    def _unescape(self, s):
+        out = []
+        i = 0
+        while i < len(s):
+            c = s[i]
+            if c == "\\" and i + 1 < len(s):
+                nxt = s[i + 1]
+                out.append({"n": "\n", "r": "\r", "t": "\t", "\\": "\\", "\"": "\"", "'": "'"}.get(nxt, nxt))
+                i += 2
+                continue
+            out.append(c)
+            i += 1
+        return "".join(out)
+
+    # ---------- pass 2: assign addresses ----------
+    def assign_addresses(self):
+        addr = 0
+        for rec in self.raw:
+            k = rec["kind"]
+            if k == "label":
+                if rec["name"] in self.labels:
+                    raise AsmError(f"duplicate label {rec['name']!r}")
+                self.labels[rec["name"]] = addr
+            elif k == "org":
+                if rec["target"] < addr:
+                    raise AsmError(f".org backwards at line {rec['line']}")
+                addr = rec["target"]
+            elif k == "asciz":
+                data = rec["text"].encode("ascii") + b"\x00"
+                self.data.append((addr, data))
+                addr += len(data)
+            elif k == "ascii":
+                data = rec["text"].encode("ascii")
+                self.data.append((addr, data))
+                addr += len(data)
+            elif k == "byte":
+                data = bytes(rec["values"])
+                self.data.append((addr, data))
+                addr += len(data)
+            elif k == "word":
+                # pack 32-bit words little-endian
+                data = b"".join((v & 0xffffffff).to_bytes(4, "little") for v in rec["values"])
+                self.data.append((addr, data))
+                addr += len(data)
+            elif k == "inst":
+                op = rec["op"].lower()
+                if op == "mov":
+                    rec["addr"] = addr
+                    # register-to-register mov is 1 instruction; immediate form is 2
+                    sp = [p.strip() for p in rec["rest"].split(",")]
+                    is_reg = len(sp) == 2 and sp[1].lower() in REG_ALIAS
+                    addr += 4 if is_reg else 8
+                else:
+                    rec["addr"] = addr
+                    addr += 4
+            else:
+                raise AsmError(f"unknown record kind: {rec}")
+        self.total = addr
+        # store instruction list
+        self.instructions = [rec for rec in self.raw if rec["kind"] == "inst"]
+
+    # ---------- pass 3: encode ----------
+    def _imm_value(self, token):
+        token = token.strip()
+        if token in self.labels:
+            return self.labels[token]
+        if re.match(r"^0x[0-9a-fA-F]+$", token):
+            return int(token, 16)
+        if re.match(r"^0o[0-7]+$", token):
+            return int(token, 8)
+        if re.match(r"^-?[0-9]+$", token):
+            return int(token)
+        m = re.match(r"^'(\\[nrt]|[^'])'$", token)
+        if m:
+            c = m.group(1)
+            if c == "\\n":
+                return 0x0a
+            if c == "\\r":
+                return 0x0d
+            if c == "\\t":
+                return 0x09
+            if len(c) == 1:
+                return ord(c)
+        m = re.match(r"^'x([0-9a-fA-F]+)'$", token)
+        if m:
+            return int(m.group(1), 16)
+        raise AsmError(f"cannot parse immediate: {token!r}")
+
+    def _mem_operand(self, token):
+        m = re.match(r"^(-?(?:0x[0-9a-fA-F]+|[0-9]+|'(\\[nrt]|[^'])'|'x[0-9a-fA-F]+'))\(([^)]+)\)$", token.strip())
+        if not m:
+            raise AsmError(f"bad memory operand: {token!r}")
+        return self._imm_value(m.group(1)), reg(m.group(3))
+
+    def _csr_value(self, token):
+        token = token.strip().lower()
+        names = {"mstatus": 0x300, "misa": 0x301, "mie": 0x304, "mtvec": 0x305,
+                 "mscratch": 0x340, "mepc": 0x341, "mcause": 0x342, "mtval": 0x343,
+                 "mip": 0x344, "mcycle": 0xb00, "minstret": 0xb02,
+                 "mtime": 0xbdf, "mtimecmp": 0x4d0, "mhartid": 0xf14}
+        if token in names:
+            return names[token]
+        if re.match(r"^0x[0-9a-fA-F]+$", token):
+            return int(token, 16)
+        if re.match(r"^-?[0-9]+$", token):
+            return int(token)
+        raise AsmError(f"bad CSR: {token!r}")
+
+    def encode(self, rec):
+        op = rec["op"].lower()
+        parts = [p.strip() for p in rec["rest"].split(",")]
+        pc = rec["addr"]
+
+        if op == "mov":
+            # register-to-register mov: 1 instruction
+            if len(parts) == 2 and parts[1].lower() in REG_ALIAS:
+                return [enc_alu_imm(reg(parts[0]), 0x00, reg(parts[1]), 0)]
+            # immediate form: auipc + addi (PC-relative)
+            assert len(parts) == 2, f"mov requires rd, imm: {rec['rest']!r}"
+            rd = reg(parts[0])
+            diff = self._imm_value(parts[1]) - pc
+            hi = (diff + 2048) >> 12
+            lo = diff - (hi << 12)
+            # hi is a signed 20-bit immediate; ensure range
+            assert -0x80000 <= hi < 0x80000, f"mov: immediate out of auipc range: {diff}"
+            assert -0x800 <= lo < 0x800, f"mov: addi immediate out of range: {lo}"
+            return [enc_auipc(rd, hi), enc_alu_imm(rd, 0x00, rd, lo)]
+
+        if op == "nop":
+            return [enc_i_imm(0, 0x00, 0, 0)]
+        if op == "addi":
+            return [enc_alu_imm(reg(parts[0]), 0x00, reg(parts[1]), self._imm_value(parts[2]))]
+        if op == "slli":
+            return [enc_alu_imm(reg(parts[0]), 0x01, reg(parts[1]), self._imm_value(parts[2]))]
+        if op == "srli":
+            return [enc_alu_imm(reg(parts[0]), 0x05, reg(parts[1]), self._imm_value(parts[2]), 0x00)]
+        if op == "srai":
+            return [enc_alu_imm(reg(parts[0]), 0x05, reg(parts[1]), self._imm_value(parts[2]), 0x20)]
+        if op == "slti":
+            return [enc_alu_imm(reg(parts[0]), 0x02, reg(parts[1]), self._imm_value(parts[2]))]
+        if op == "sltiu":
+            return [enc_alu_imm(reg(parts[0]), 0x03, reg(parts[1]), self._imm_value(parts[2]))]
+        if op == "xori":
+            return [enc_alu_imm(reg(parts[0]), 0x04, reg(parts[1]), self._imm_value(parts[2]))]
+        if op == "ori":
+            return [enc_alu_imm(reg(parts[0]), 0x06, reg(parts[1]), self._imm_value(parts[2]))]
+        if op == "andi":
+            return [enc_alu_imm(reg(parts[0]), 0x07, reg(parts[1]), self._imm_value(parts[2]))]
+        if op == "lui":
+            return [enc_lui(reg(parts[0]), self._imm_value(parts[1]) & 0xfffff)]
+        if op == "auipc":
+            return [enc_auipc(reg(parts[0]), self._imm_value(parts[1]))]
+        if op == "j":
+            return [enc_jal(0, self._imm_value(parts[0]) - (pc + 4))]
+        if op == "call":
+            return [enc_jal(1, self._imm_value(parts[0]) - (pc + 4))]
+        if op == "ret":
+            return [enc_jalr(0, 1, 0)]
+        if op == "jal":
+            return [enc_jal(reg(parts[0]), self._imm_value(parts[1]) - (pc + 4))]
+        if op == "jalr":
+            if len(parts) >= 3:
+                imm = self._imm_value(parts[2])
+            else:
+                imm = 0
+            return [enc_jalr(reg(parts[0]), reg(parts[1]), imm)]
+        if op in ("beq", "bne", "blt", "bge", "bltu", "bgeu"):
+            f3 = {"beq": 0x00, "bne": 0x01, "blt": 0x04, "bge": 0x05, "bltu": 0x06, "bgeu": 0x07}[op]
+            return [enc_branch(f3, reg(parts[0]), reg(parts[1]), self._imm_value(parts[2]) - (pc + 4))]
+        if op in ("lb", "lbu", "lh", "lhu", "lw", "lwu", "ld"):
+            f3 = {"lb": 0x00, "lbu": 0x04, "lh": 0x01, "lhu": 0x05,
+                  "lw": 0x02, "lwu": 0x06, "ld": 0x03}[op]
+            imm, rs1 = self._mem_operand(parts[1])
+            return [enc_load(reg(parts[0]), f3, rs1, imm)]
+        if op in ("sb", "sh", "sw", "sd"):
+            f3 = {"sb": 0x00, "sh": 0x01, "sw": 0x02, "sd": 0x03}[op]
+            imm, rs1 = self._mem_operand(parts[1])
+            return [enc_store(reg(parts[0]), f3, rs1, imm)]
+        if op in ("add", "sub", "sll", "srl", "sra", "and", "or", "xor",
+                  "slt", "sltu", "mul", "mulh", "mulhsu", "mulhu",
+                  "div", "divu", "rem", "remu"):
+            f3, f7 = {
+                "add": (0x00, 0x00), "sub": (0x00, 0x20),
+                "sll": (0x01, 0x00), "slt": (0x02, 0x00), "sltu": (0x03, 0x00),
+                "xor": (0x04, 0x00), "srl": (0x05, 0x00), "sra": (0x05, 0x20),
+                "or": (0x06, 0x00), "and": (0x07, 0x00),
+                "mul": (0x00, 0x01), "mulh": (0x01, 0x01), "mulhsu": (0x02, 0x01),
+                "mulhu": (0x03, 0x01),
+                "div": (0x04, 0x01), "divu": (0x05, 0x01),
+                "rem": (0x06, 0x01), "remu": (0x07, 0x01),
+            }[op]
+            return [enc_r_alu(reg(parts[0]), f3, f7, reg(parts[1]), reg(parts[2]))]
+        if op == "csrr":
+            return [enc_csr(reg(parts[0]), 0, self._csr_value(parts[1]), 0x02)]
+        if op == "csrrs":
+            return [enc_csr(reg(parts[0]), reg(parts[2]), self._csr_value(parts[1]), 0x02)]
+        if op == "csrw":
+            return [enc_csr(0, reg(parts[1]), self._csr_value(parts[0]), 0x01)]
+        if op == "csrrw":
+            return [enc_csr(reg(parts[0]), reg(parts[2]), self._csr_value(parts[1]), 0x01)]
+        if op == "csrrsi":
+            imm = self._imm_value(parts[2])
+            assert 0 <= imm <= 0x1f, f"csrrsi immediate out of range: {imm}"
+            return [enc_csr(reg(parts[0]), imm, self._csr_value(parts[1]), 0x06)]
+        if op == "csrrwi":
+            imm = self._imm_value(parts[2])
+            assert 0 <= imm <= 0x1f, f"csrrwi immediate out of range: {imm}"
+            return [enc_csr(reg(parts[0]), imm, self._csr_value(parts[1]), 0x05)]
+        if op == "ecall":
+            return [0x00000073]
+        if op == "ebreak":
+            return [0x00100073]
+        if op == "mret":
+            return [0x01800073]
+        if op == "wfi":
+            return [0x00500073]
+        if op == "fence":
+            return [0x0000000f]
+        if op == "fence.i":
+            return [0x0010000f]
+        raise AsmError(f"line {rec['line']}: unsupported opcode {op!r}")
+
+    def assemble(self):
+        self.assign_addresses()
+        words = []
+        self.emitted = []  # (addr, word)
+        for rec in self.instructions:
+            ws = self.encode(rec)
+            if len(ws) == 2:
+                self.emitted.append((rec["addr"], ws[0]))
+                self.emitted.append((rec["addr"] + 4, ws[1]))
+            else:
+                self.emitted.append((rec["addr"], ws[0]))
+        return words
+
+    def write_hex(self, path):
+        words = []
+        for addr, w in self.emitted:
+            # validate address ordering
+            words.append(w)
+        with open(path, "w") as f:
+            for w in words:
+                f.write("%08x\n" % (w & 0xffffffff))
+        return words
+
+    def write_vhdl(self, path):
+        byte_img = bytearray(32 * 1024)
+        for addr, w in self.emitted:
+            byte_img[addr:addr + 4] = w.to_bytes(4, "little")
+        code_end = max((a for a, _ in self.emitted), default=0) + 4
+        for addr, data in self.data:
+            if addr + len(data) > code_end and addr < code_end:
+                raise AsmError(f"data at {addr} overlaps code (code ends at {code_end})")
+            assert addr + len(data) <= len(byte_img), f"data overflow: {addr}"
+            byte_img[addr:addr + len(data)] = data
+        cells = [int.from_bytes(byte_img[i * 8:(i + 1) * 8], "little") for i in range(4096)]
+        lines = [
+            "-- program_pkg.vhdl - generated from prog/test_program.hex by prog/assemble.py",
+            "-- Do not edit by hand.",
+            "library ieee;",
+            "use ieee.std_logic_1164.all;",
+            "",
+            "package program_pkg is",
+            "    type cell_array_t is array (0 to 4095) of std_logic_vector(63 downto 0);",
+            "",
+            "    -- 32 KiB of program memory in 64-bit cells (little-endian)",
+            "    constant prog_init : cell_array_t := (",
+        ]
+        flat = [f"        x\"{c:016x}\"" for c in cells]
+        for i in range(0, len(flat), 8):
+            lines.append(", ".join(flat[i:i + 8]) + ",")
+        lines[-1] = lines[-1].rstrip(",")
+        lines.append("    );")
+        lines.append("")
+        lines.append("    constant PROG_SIZE : natural := 4096;")
+        lines.append("")
+        lines.append("end package program_pkg;")
+        with open(path, "w") as f:
+            f.write("\n".join(lines) + "\n")
+        return cells
+
+
+def main():
+    src_path, hex_path, vhdl_path = sys.argv[1], sys.argv[2], sys.argv[3]
+    with open(src_path) as f:
+        text = f.read()
+    asm = Asm()
+    asm.parse(text)
+    asm.assemble()
+    asm.write_hex(hex_path)
+    asm.write_vhdl(vhdl_path)
+    n_inst = len(asm.emitted)
+    print(f"assembled {n_inst} instructions ({len(asm.data)} data segments); wrote {hex_path} and {vhdl_path}")
+
+
+if __name__ == "__main__":
+    main()

@@ -12,9 +12,9 @@
 -- MMIO map (region 0x40004000):
 --   +0x00  DATA (read)   — FIFO pop; returns bits[16:0] = {sample[11:0], channel[4:0]}
 --   +0x04  STATUS (read) — bits[4:0] = fifo count, bit5 = busy, bit6 = alarm, bit7 = ready
---   +0x08  CTRL (write)  — bit0 = start sampling, bits[4:0] = ADC channel (0-31)
+--   +0x08  CTRL (write)  — bit0 = start sampling, bits[6:1] = ADC channel (0-31)
 --
--- ADC channel select encoding (bits[4:0] of CTRL):
+-- ADC channel select encoding (bits[6:1] of CTRL):
 --   0     = Temperature (status 0x00)
 --   1     = VCCINT       (status 0x01)
 --   2     = VCCAUX       (status 0x02)
@@ -246,8 +246,8 @@ begin
                 case state is
                     when S_IDLE =>
                         if we = '1' and ctrl_sel = '1' and wdata(0) = '1' then
-                            last_chan <= to_integer(unsigned(wdata(4 downto 0)));
-                            drp_addr  <= status_addr(to_integer(unsigned(wdata(4 downto 0))));
+                            last_chan <= to_integer(unsigned(wdata(6 downto 1)));
+                            drp_addr  <= status_addr(to_integer(unsigned(wdata(6 downto 1))));
                             drp_den   <= '1';
                             state     <= S_DEN_PULSE;
                         end if;

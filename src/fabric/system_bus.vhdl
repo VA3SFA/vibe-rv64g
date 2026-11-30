@@ -131,7 +131,21 @@ architecture rtl of system_bus is
     signal xadc_re  : std_logic;
     signal xadc_we  : std_logic;
 
+    -- Peripherals return values zero-extended at byte 0; shift them into the
+    -- (addr & 7) byte slot to match the aligned-cell bus contract that the
+    -- memory_interface extracts through (byte i of a cell = byte at addr&~7+i).
+    function shift_cell(v : std_logic_vector(63 downto 0); off : natural) return std_logic_vector is
+        variable val : unsigned(63 downto 0);
+    begin
+        val := shift_left(unsigned(v), 8 * off);
+        return std_logic_vector(val);
+    end function;
+
+    signal mmio_off : natural := 0;
+    -- connect mmio_off to the address offset (set in the concurrent section)
 begin
+
+    mmio_off <= to_integer(unsigned(cpu_addr(2 downto 0)));
 
     -- Region decode (256-byte windows, offsets 0x00-0xFF)
     is_bram  <= '1' when (unsigned(cpu_addr) < x"00008000") else '0';
@@ -338,12 +352,12 @@ begin
                  '0';
 
     cpu_rdata <= bram_rdata  when is_bram  = '1' else
-                 uart_rdata  when is_uart  = '1' else
-                 usb_rdata   when is_usb   = '1' else
-                 gpio_rdata  when is_gpio  = '1' else
-                 jtag_rdata  when is_jtag  = '1' else
-                 xadc_rdata  when is_xadc  = '1' else
-                 clint_rdata when is_clint = '1' else
+                 shift_cell(uart_rdata,  mmio_off) when is_uart  = '1' else
+                 shift_cell(usb_rdata,   mmio_off) when is_usb   = '1' else
+                 shift_cell(gpio_rdata,  mmio_off) when is_gpio  = '1' else
+                 shift_cell(jtag_rdata,  mmio_off) when is_jtag  = '1' else
+                 shift_cell(xadc_rdata,  mmio_off) when is_xadc  = '1' else
+                 shift_cell(clint_rdata, mmio_off) when is_clint = '1' else
                  (others => '0');
 
 end architecture rtl;

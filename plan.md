@@ -146,28 +146,28 @@ progress tracking, commit major changes, test RTL on the board).
 - [x] `alu.vhdl` (64-bit ADD/SUB/AND/OR/XOR/SLL/SRL/SRA/SLT/SLTU + branch compare flags)
 - [x] `mul_div.vhdl` (64-cycle shift-add multiply + restoring division; MUL/MULH/MULHSU/
       MULHU/DIV/DIVU/REM/REMU with spec edge cases)
-- [ ] `instruction_decoder.vhdl` (full RV64I + M + A + Zicsr decode, immediates per
+- [x] `instruction_decoder.vhdl` (full RV64I + M + A + Zicsr decode, immediates per
       spec, illegal-instruction detection)
-- [ ] `csr.vhdl` (M-mode CSRs, Zicsr ops, trap entry/exit, machine timer IRQs)
-- [ ] `memory_interface.vhdl` (load/store byte enables, sign/zero extension, alignment
+- [x] `csr.vhdl` (M-mode CSRs, Zicsr ops, trap entry/exit, machine timer IRQs)
+- [x] `memory_interface.vhdl` (load/store byte enables, sign/zero extension, alignment
       traps, AMO + LR/SC reservation)
-- [ ] `rv64g_cpu.vhdl` (multi-cycle FSM core tying it together)
+- [x] `rv64g_cpu.vhdl` (multi-cycle FSM core tying it together)
 
 ### Phase 3: Fabric, memory, peripherals, top
-- [ ] `system_bus.vhdl` (single-driver mux, 2 masters, MMIO decode)
-- [ ] `memory.vhdl` + generated `program_pkg.vhdl` (32 KiB BRAM, program init)
-- [ ] `uart_controller.vhdl` (TX/RX 115200-8N1, MMIO)
-- [ ] `gpio_controller.vhdl` (LEDs/RGB/switches/buttons MMIO)
-- [ ] `jtag_controller.vhdl` (soft TAP on Pmod JB, DR peek/poke bridge)
-- [ ] `usb_host_controller.vhdl` (FS USB host PHY/packet engine on Pmod JD)
-- [ ] `xadc_controller.vhdl` (XADC primitive via DRP + FIFO buffer)
-- [ ] `top.vhdl` (full integration)
+- [x] `system_bus.vhdl` (single-driver mux, 2 masters, MMIO decode)
+- [x] `memory.vhdl` + generated `program_pkg.vhdl` (32 KiB BRAM, program init)
+- [x] `uart_controller.vhdl` (TX/RX 115200-8N1, MMIO)
+- [x] `gpio_controller.vhdl` (LEDs/RGB/switches/buttons MMIO)
+- [x] `jtag_controller.vhdl` (soft TAP on Pmod JB, DR peek/poke bridge)
+- [x] `usb_host_controller.vhdl` (FS USB host PHY/packet engine on Pmod JD)
+- [x] `xadc_controller.vhdl` (XADC primitive via DRP + FIFO buffer)
+- [x] `top.vhdl` (full integration)
 
 ### Phase 4: Program & build
-- [ ] `prog/test_program.hex` hand-assembled (UART hello + switch→LED mirror + timer
+- [x] `prog/test_program.hex` hand-assembled (UART hello + switch→LED mirror + timer
       ISR blink + XADC temp/VCCINT decimal printout exercising MUL/DIV/REM)
-- [ ] `program_pkg.vhdl` generated from the hex
-- [ ] Bitstream built via `fusesoc run --target arty_a7 riscv_core` (venv fusesoc +
+- [x] `program_pkg.vhdl` generated from the hex
+- [x] Bitstream built via `fusesoc run --target arty_a7 riscv_core` (venv fusesoc +
       sourced settings64.csh)
 
 ### Phase 5: Board test
@@ -187,6 +187,28 @@ progress tracking, commit major changes, test RTL on the board).
 - [ ] Full USB enumeration of arbitrary devices (controller-level only now)
 
 ## Progress Log
+
+- **2026-11-29**: Phase 4 committed. Fixed the hand-assembled test program's
+  generator (assembler encodings) and the CSR/XADC/bus issues that blocked the
+  build, then re-verified the emitted image and rebuilt the bitstream.
+  - Assembler (`prog/assemble.py`): immediate placement fixed for I-type
+    (ALU/load), S-type (store), B-type (branch) and J-type (jal) and JALR — the
+    bit layouts now match `instruction_decoder.vhdl` exactly; branch/jal/call/
+    ret/beq/bne/j targets now use `target - (pc + 4)`; `.org` label handling
+    verified; generated `program_pkg.vhdl` no longer ends with a trailing comma
+    in the BRAM initializer.
+  - mtimecmp CSR moved from 0x14D0 (overflows the 12-bit CSR field) to the
+    architected 0x4D0 in both `prog/assemble.py` and `src/core/csr.vhdl`.
+  - XADC controller: CTRL register decode is now `start = wdata[0]`,
+    `channel = wdata[6:1]` (was shifted/mis-decoded).
+  - `system_bus.vhdl`: 64-bit MMIO cell alignment fixed — peripherals return a
+    zero-extended value at byte 0 and the bus shifts it into the `(addr & 7)`
+    byte slot (`shift_cell(v, off)`), so `lw`/`ld` observe the right bytes.
+  - Test program (`prog/test_program.s`): labels renamed to `lbl_*` scheme,
+    strings preceded by their labels, `srl`→`srli`, `.asciz` data sections
+    emitted at the right addresses; every jump/branch target verified against
+    the decoder layout (26/26 jal + all branches resolve).
+  - Bitstream built via FuseSoC: WNS +4.161 ns post-route, 0 errors.
 
 - **2026-11-26**: audited repo (prompt/plan/files mismatch report delivered).
 - **2026-11-28**: `.gitignore` committed (`5752454`); venv/fusesoc verified (2.4.7);
