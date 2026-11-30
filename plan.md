@@ -220,6 +220,14 @@ progress tracking, commit major changes, test RTL on the board).
   official Digilent pinout fetched; ARTY A7 USB host receptacle confirmed absent;
   plan rewritten to verified state.
 
+## Board Test Readiness (2026-11-29)
+
+- Bitstream built and committed (`build/riscv_core_0/arty_a7-vivado/riscv_core_0.runs/impl_1/top.bit`,
+  WNS +4.161 ns post-route). Phase 4 is complete and committed.
+- **Board is not currently attached** (no FT2232H / /dev/ttyUSB* visible at session
+  time). Phase 5 could not be run. Connect the board and re-run the procedure below
+  to complete Phase 5.
+
 ## Board Test Procedure
 
 1. `source /opt/Xilinx/Vivado/2021.1/settings64.csh` then run Vivado batch TCL:
