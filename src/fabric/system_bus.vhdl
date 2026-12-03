@@ -319,7 +319,9 @@ begin
                 clint_rdata <= (others => '0');
             else
                 clint_ready <= '0';
-                if is_clint = '1' and cpu_re = '1' then
+                if is_clint = '1' and cpu_we = '1' then
+                    clint_ready <= '1';  -- writes silently ignored (read-only window)
+                elsif is_clint = '1' and cpu_re = '1' then
                     clint_ready <= '1';
                     case cpu_addr(7 downto 0) is
                         when x"00" =>  -- MTIME_LO (low 32 bits, zero-extended)

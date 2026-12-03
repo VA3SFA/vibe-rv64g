@@ -289,7 +289,9 @@ begin
                 rdata <= (others => '0');
             else
                 ready <= '0';
-                if re = '1' then
+                if we = '1' then
+                    ready <= '1';  -- write consumed this cycle
+                elsif re = '1' then
                     ready <= '1';
                     if count_sel = '1' then
                         -- STATUS: bits[4:0]=fifo count, bit5=busy, bit6=alarm, bit7=ready

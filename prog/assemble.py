@@ -294,13 +294,13 @@ class Asm:
         if op == "auipc":
             return [enc_auipc(reg(parts[0]), self._imm_value(parts[1]))]
         if op == "j":
-            return [enc_jal(0, self._imm_value(parts[0]) - (pc + 4))]
+            return [enc_jal(0, self._imm_value(parts[0]) - pc)]
         if op == "call":
-            return [enc_jal(1, self._imm_value(parts[0]) - (pc + 4))]
+            return [enc_jal(1, self._imm_value(parts[0]) - pc)]
         if op == "ret":
             return [enc_jalr(0, 1, 0)]
         if op == "jal":
-            return [enc_jal(reg(parts[0]), self._imm_value(parts[1]) - (pc + 4))]
+            return [enc_jal(reg(parts[0]), self._imm_value(parts[1]) - pc)]
         if op == "jalr":
             if len(parts) >= 3:
                 imm = self._imm_value(parts[2])
@@ -309,7 +309,7 @@ class Asm:
             return [enc_jalr(reg(parts[0]), reg(parts[1]), imm)]
         if op in ("beq", "bne", "blt", "bge", "bltu", "bgeu"):
             f3 = {"beq": 0x00, "bne": 0x01, "blt": 0x04, "bge": 0x05, "bltu": 0x06, "bgeu": 0x07}[op]
-            return [enc_branch(f3, reg(parts[0]), reg(parts[1]), self._imm_value(parts[2]) - (pc + 4))]
+            return [enc_branch(f3, reg(parts[0]), reg(parts[1]), self._imm_value(parts[2]) - pc)]
         if op in ("lb", "lbu", "lh", "lhu", "lw", "lwu", "ld"):
             f3 = {"lb": 0x00, "lbu": 0x04, "lh": 0x01, "lhu": 0x05,
                   "lw": 0x02, "lwu": 0x06, "ld": 0x03}[op]

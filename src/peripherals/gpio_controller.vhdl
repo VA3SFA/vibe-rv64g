@@ -73,7 +73,9 @@ begin
                 rdata <= (others => '0');
             else
                 ready <= '0';
-                if re = '1' then
+                if we = '1' then
+                    ready <= '1';  -- write consumed this cycle
+                elsif re = '1' then
                     ready <= '1';
                     if sw_sel = '1' then
                         rdata <= std_logic_vector(to_unsigned(to_integer(unsigned(sw_in)), 64));

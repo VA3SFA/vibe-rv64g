@@ -69,7 +69,6 @@ architecture rtl of top is
     signal reset_cnt : integer range 0 to DEBOUNCE := 0;
 
     -- 50 MHz core clock: divide the 100 MHz board oscillator by 2
-    signal div_cnt : integer range 0 to 1 := 0;
     signal core_clk : std_logic := '0';
 
     signal bus_addr      : std_logic_vector(31 downto 0);
@@ -90,12 +89,7 @@ begin
     process(clk)
     begin
         if rising_edge(clk) then
-            if div_cnt = 1 then
-                div_cnt  <= 0;
-                core_clk <= not core_clk;
-            else
-                div_cnt <= div_cnt + 1;
-            end if;
+            core_clk <= not core_clk;
         end if;
     end process;
 

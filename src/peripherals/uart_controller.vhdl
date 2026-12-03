@@ -198,7 +198,9 @@ begin
                 rdata <= (others => '0');
             else
                 ready <= '0';
-                if re = '1' then
+                if we = '1' then
+                    ready <= '1';  -- write consumed this cycle (TX latched in main process)
+                elsif re = '1' then
                     ready <= '1';
                     if status_sel = '1' then
                         status_val := 0;
