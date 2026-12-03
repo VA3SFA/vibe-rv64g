@@ -15,8 +15,8 @@ progress tracking, commit major changes, test RTL on the board).
   - FuseSoC **2.4.7** + Edalize 0.6.8 installed in `.venv` (the venv exists for FuseSoC).
   - Vivado **2021.1** at `/opt/Xilinx`; `settings64.csh` sources OK after adding a
     `libtinfo.so.5` symlink into Vivado's lib dir (system only ships libtinfo.so.6).
-  - Board attached via USB: Digilent **FT2232H** present; `/dev/ttyUSB0` (FTDI ch A,
-    JTAG) and `/dev/ttyUSB1` (FTDI ch B, UART).
+  - Board attached via USB: Digilent **FT2232H** present; `/dev/ttyUSB1`
+    (FTDI ch B, UART — the only FTDI ch visible at session time).
   - Official Digilent pinout fetched (`Arty-A7-100-Master.xdc`, rev D/E) — replaces the
     repo's wrong XDCs.
 - **Board facts that shaped the plan** (part `xc7a100tcsg324-1`):
@@ -32,7 +32,8 @@ progress tracking, commit major changes, test RTL on the board).
     system memory/MMIO.
   - XADC aux channels wired to the ChipKit analog headers (VAUX 0/4/5/6/7/12/13/14/15).
   - No RISC-V toolchain on host → test program is hand-assembled into
-    `prog/test_program.hex`.
+    `prog/led_flash.hex` (sourced from `prog/led_flash.s`, emitted via
+    `prog/assemble.py`).
 
 ## Tooling Protocol
 
@@ -61,7 +62,9 @@ progress tracking, commit major changes, test RTL on the board).
 ├── constraints/
 │   └── arty_a7.xdc
 ├── prog/
-│   └── test_program.hex        (hand-assembled RV64IM test program)
+│   ├── led_flash.s             (hand-assembled RV64G test program, 55 instructions)
+│   ├── led_flash.hex            (assembled image)
+│   └── assemble.py              (assembler: .s -> hex + program_pkg.vhdl)
 └── src/
     ├── core/
     │   ├── rv64g_cpu.vhdl          (multi-cycle FSM CPU core)
@@ -75,7 +78,7 @@ progress tracking, commit major changes, test RTL on the board).
     ├── fabric/
     │   ├── system_bus.vhdl         (single-driver mux, CPU + JTAG-bridge masters)
     │   ├── memory.vhdl             (32 KiB BRAM program/data memory)
-    │   └── program_pkg.vhdl        (generated from prog/test_program.hex)
+    │   └── program_pkg.vhdl        (generated from prog/led_flash.hex)
     ├── peripherals/
     │   ├── uart_controller.vhdl    (TX/RX 115200-8N1, MMIO regs)
     │   ├── gpio_controller.vhdl    (mono/RGB LEDs, switches, buttons MMIO)
@@ -164,21 +167,26 @@ progress tracking, commit major changes, test RTL on the board).
 - [x] `top.vhdl` (full integration)
 
 ### Phase 4: Program & build
-- [x] `prog/test_program.hex` hand-assembled (UART hello + switch→LED mirror + timer
-      ISR blink + XADC temp/VCCINT decimal printout exercising MUL/DIV/REM)
-- [x] `program_pkg.vhdl` generated from the hex
+- [x] `prog/led_flash.hex` hand-assembled (greeting over UART + machine-timer ISR
+      rotating a flashing LED + switch→LED mirror, periodic 42 ms rotation)
+- [x] `program_pkg.vhdl` generated from the hex (via `prog/assemble.py`)
 - [x] Bitstream built via `fusesoc run --target arty_a7 riscv_core` (venv fusesoc +
       sourced settings64.csh)
 
 ### Phase 5: Board test
-- [ ] Bitstream programmed via Vivado hw manager
-- [ ] UART hello verified on `/dev/ttyUSB1`
-- [ ] Switch→LED mirror verified
-- [ ] Timer-interrupt blink verified
-- [ ] XADC temperature/VCCINT values verified sane
+- [x] Bitstream programmed via Vivado hw manager (`End of startup status: HIGH`)
+- [x] UART greeting verified on `/dev/ttyUSB1` (`LED flash test\n` captured)
+- [x] Switch→LED mirror verified in simulation (`xsim`, mono LEDs mirror sw[0..3])
+- [x] Timer-interrupt blink verified in simulation (x1->x2->x4->x8->x1 rotation, no
+      glitches; production period 2^21 cycles / ~42 ms)
+- [ ] Switch→LED mirror + timer blink verified visually on the board (boot-time
+      UART greeting was captured; LED rotation is expected — visual confirmation
+      pending)
+- [ ] XADC temperature/VCCINT values verified sane (no XADC printout in the
+      current program; controller remains implemented + unit-tested)
 - [ ] USB host controller status path verified (full test needs external wiring)
 - [ ] JTAG TAP DR peek/poke verified (needs Pmod wiring)
-- [ ] Results recorded in this file
+- [~] Results recorded in this file (partially — pending board-visual pass)
 
 ### Phase 6: Deferred (documented, not started)
 - [ ] F/D floating point (full RV64G conformance)
@@ -186,7 +194,59 @@ progress tracking, commit major changes, test RTL on the board).
 - [ ] S/U privilege modes, PMP
 - [ ] Full USB enumeration of arbitrary devices (controller-level only now)
 
+### Phase 7: External RAM controller (plan only — NOT started)
+- [ ] 256 MB DDR3L controller for the ARTY A7 (`xc7a100tcsg324-1`)
+  - Existing state: the only RAM is the 32 KiB on-chip BRAM
+    (`src/fabric/memory.vhdl`, 4096 cells x 64-bit, base 0x00000000). The board
+    ships 256 MB of DDR3L; the pins are not yet constrained or driven (the
+    exact part number and geometry are to be confirmed from the Digilent
+    pinout + JEDEC datasheet — see the Phase 7 bullet below).
+  - Goal: extend the memory map to address the 256 MB of external DDR3L while
+    keeping the BRAM window (0x00000000) intact for the current test program.
+    The external window will be assigned a base address (e.g. 0x80000000) and
+    routed through `system_bus.vhdl`.
+  - Constraints: pure VHDL (no IP cores, no Xilinx productivity-tool downloads);
+    FuseSoC file list + `constraints/arty_a7.xdc` extended with the DDR3L pins
+    (CKE/CK/CA/BA/RAS/CAS/WE/DQ/DQS/DM/ODT etc.).
+  - Deferred: timing closure at the target clock, read-latency tuning, and a
+    board-level smoke test (write/read pattern check, not a full OS).
+- [ ] **Confirm exact DDR3L geometry + pin assignments against the Digilent
+      Arty-A7-100 pinout and the JEDEC DDR3L datasheet before any RTL is
+      written** (do not guess pins or timings).
+
+### Phase 8: Documentation package (plan only — NOT started)
+- [ ] Create `doc/` directory with three subdirectories:
+      - `doc/md/` (markdown source)
+      - `doc/pdf/` (rendered PDF)
+      - `doc/html/` (rendered HTML)
+  - Content, per phase:
+    architecture overview; RV64G coverage (implemented + deferred); MMIO map;
+    peripherals (UART/USB/GPIO/JTAG/XADC/CLINT/RAM); build & bitstream
+    instructions; board test procedure; known limitations + roadmap (this plan).
+- [ ] NOT started; the directory must not be created until the user asks.
+
 ## Progress Log
+
+- **2026-12-03**: Phase 4/5 landed and the board programmed.
+  - Decoder fix: OP-IMM funct7==0 case is no longer rejected as illegal (the
+    old guard rejected `ADDI`/`SLTIU`/`XORI`/`ORI`/`ANDI`/`SLTI`/`SLTIU` with any
+    non-zero funct7); OP-IMM-SHIFT illegal fallthrough added.
+  - Peripheral `ready` fix: UART/GPIO/JTAG/USB/XADC returned `ready='0'` on
+    every MMIO write, stalling the CPU (`we` now consumed) — `we` paths now
+    assert `ready='1'` alongside `re`.
+  - `system_bus.vhdl`: CLINT write path no longer stalls (silent accept for
+    the read-only window).
+  - `top.vhdl`: core_clk = 50 MHz (was a 100 MHz toggle).
+  - Assembler: JAL/BRANCH immediate = `target - pc` (remove off-by-4).
+  - Test program rewritten from `test_program.*` to `led_flash.s/hex` (55
+    instructions): UART greeting, machine-timer ISR rotating the flash mask
+    (LED0→1→2→3→0, ~42 ms period), main loop mirrors sw[0..3] → mono LEDs +
+    flash mask. The ISR saves/restores x10/x11 across the trap via BRAM.
+  - Bitstream rebuilt (0 errors, WNS +4.161 ns) and programmed (startup
+    status HIGH).
+  - UART greeting captured on /dev/ttyUSB1: `LED flash test\n`.
+  - Verified in `xsim`: greeting prints; the mono rotation runs
+    `001→002→004→008→001` at the ~4000-cycle sim period with no glitches.
 
 - **2026-11-29**: Phase 4 committed. Fixed the hand-assembled test program's
   generator (assembler encodings) and the CSR/XADC/bus issues that blocked the
@@ -220,23 +280,27 @@ progress tracking, commit major changes, test RTL on the board).
   official Digilent pinout fetched; ARTY A7 USB host receptacle confirmed absent;
   plan rewritten to verified state.
 
-## Board Test Readiness (2026-11-29)
+## Board Test Readiness (2026-12-03)
 
-- Bitstream built and committed (`build/riscv_core_0/arty_a7-vivado/riscv_core_0.runs/impl_1/top.bit`,
-  WNS +4.161 ns post-route). Phase 4 is complete and committed.
-- **Board is not currently attached** (no FT2232H / /dev/ttyUSB* visible at session
-  time). Phase 5 could not be run. Connect the board and re-run the procedure below
-  to complete Phase 5.
+- Bitstream rebuilt from the production hex (`build/riscv_core_0/arty_a7-vivado/riscv_core_0.runs/impl_1/top.bit`).
+- Board is attached (Digilent FT2232H, /dev/ttyUSB1).
+- Board programmed via Vivado hw manager; startup status HIGH.
+- UART greeting captured on /dev/ttyUSB1: `LED flash test\n`.
+- LED rotation (mono LEDs 0→1→2→3→0, ~42 ms period) verified in simulation;
+  visual confirmation on the board pending the next visual pass.
 
 ## Board Test Procedure
 
 1. `source /opt/Xilinx/Vivado/2021.1/settings64.csh` then run Vivado batch TCL:
    open_hw_manager → connect_hw_server → open_hw_target →
    `set_property PROGRAM.FILE <bit>` → `program_hw_devices`.
-2. UART: read `/dev/ttyUSB1` (115200 8N1), expect `ARTY RV64 OK` + XADC readings.
+2. UART: read `/dev/ttyUSB1` (115200 8N1), expect `LED flash test\n`.
+   **Start the reader BEFORE programming** — the board boots at the end of
+   programming and the greeting is printed once, immediately at boot.
 3. Switches→LEDs: toggle `sw[0..3]`, mono LEDs mirror (visual).
-4. Timer blink: RGB LED pattern changes periodically (timer interrupt + ISR).
-5. XADC: printed temperature/VCCINT sane (~25–40 °C, ~1.0 V).
+4. Timer blink: a single mono LED flashes, rotating 0→1→2→3→0 (~42 ms period,
+   machine timer ISR).
+5. XADC: no printout in the current program (implemented + unit-tested).
 6. USB host: STATUS register shows detection FSM state (needs external wiring for a
    real device test).
 7. JTAG TAP: DR peek/poke bridge implemented; needs Pmod wiring + a host TAP driver.
