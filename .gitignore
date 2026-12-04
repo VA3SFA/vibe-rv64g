@@ -33,3 +33,9 @@ session-*.md
 
 # Simulation output
 xsim.dir/
+
+# Vivado session/cache
+.Xil/
+webtalk*.jou
+webtalk*.log
+webtalk*.backup.*

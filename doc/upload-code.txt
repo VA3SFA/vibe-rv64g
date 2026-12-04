@@ -1,0 +1,113 @@
+Uploading code to the RISC-V core
+================================
+
+This is the current (hand-assembled) flow, plus the notes for the future
+compiler-based flow. All commands are run from the repository root, and all
+build/programming steps need the Vivado settings sourced first:
+
+  source /opt/Xilinx/Vivado/2021.1/settings64.csh
+
+
+1. Write or edit the test program
+
+   The program is hand-assembled RV64IM in prog/led_flash.s (no RISC-V
+   toolchain is installed). If you change the program, edit prog/led_flash.s.
+
+   To make a NON-default program, do it the same way in another file, e.g.
+   prog/my_app.s, and regenerate the files with step 2.
+
+   NOTE: the 32 KiB BRAM (base 0x00000000) is what the CPU executes; the
+   current program starts at 0x00000000 and fits comfortably inside it.
+
+
+2. Assemble the program into hex + the VHDL package that initializes BRAM
+
+   python3 prog/assemble.py prog/led_flash.s prog/led_flash.hex src/fabric/program_pkg.vhdl
+
+   This produces:
+     - prog/led_flash.hex      - one 32-bit word per line (the binary image)
+     - src/fabric/program_pkg.vhdl - the BRAM initializer (prog_init) used by memory.vhdl
+
+   Do NOT hand-edit program_pkg.vhdl; it is generated.
+
+
+3. Rebuild the bitstream
+
+   .venv/bin/fusesoc run --target arty_a7 riscv_core
+
+   (The venv FuseSoC needs the Vivado settings sourced and
+    FUSESOC_CORES=. in the environment, so the core is found:)
+
+   source /opt/Xilinx/Vivado/2021.1/settings64.csh
+   source .venv/bin/activate
+   FUSESOC_CORES=. fusesoc run --target arty_a7 riscv_core
+
+   The bitstream lands at:
+
+   build/riscv_core_0/arty_a7-vivado/riscv_core_0.runs/impl_1/top.bit
+
+
+4. Start a UART reader (board boots IMMEDIATELY at the end of programming,
+   and the current test program prints the greeting once at boot — so the
+   reader must be listening before step 5):
+
+   python3 -c "import serial; print(serial.Serial('/dev/ttyUSB1', 115200, timeout=0.5).read_all())"
+
+   (Any 115200 8N1 reader works; the greeting is a one-shot, not a log.)
+
+
+5. Program the board
+
+   This uses the on-board FT2232H USB-JTAG (volatile load). It does NOT
+   touch the Quad-SPI flash:
+
+   vivado -mode batch -source prog/program.tcl
+
+   Success looks like "End of startup status: HIGH" from the hw_manager
+   output and the greeting text on the UART. The active program now runs
+   on the board until the power is cycled.
+
+
+6. Optionally: verify the program on the UART and with the board
+
+   - UART /dev/ttyUSB1 should print "LED flash test" then run the LED
+     rotation (one mono LED at a time, ~42 ms period).
+   - Toggle sw[0..3]: mono LEDs mirror the switches.
+
+
+Compiler-built code (future — needs a RISC-V toolchain)
+-----------------------------------------------------
+
+The current flow is hand-assembled assembly. A real C toolchain is NOT
+installed; to use compiler-built code you would:
+
+  1. Install a freestanding RISC-V toolchain, e.g.:
+       sudo apt install gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf
+  2. Write a freestanding C program + a linker script whose .text and
+     .data fit in the 32 KiB BRAM window (0x00000000-0x00007FFF), then
+  3. build with something like:
+       riscv64-unknown-elf-gcc -nostdlib -T link.ld -o app.elf app.c
+       riscv64-unknown-elf-objcopy -O binary app.elf prog/app.bin
+  4. Wrap the resulting binary into the BRAM initializer
+     (src/fabric/program_pkg.vhdl) — the same generator idea as
+     prog/assemble.py — then rebuild and program as above.
+
+
+Flash vs. RAM vs. JTAG (what "programmed" means on this board)
+------------------------------------------------------------
+
+- JTAG (what `vivado -mode batch -source prog/program.tcl` does):
+  writes the bitstream to the FPGA's config logic over the FT2232H.
+  VOLATILE — lost on power cycle.
+- Quad-SPI Flash (JP1 / boot): currently NOT written or used by this
+  flow. Programming the flash requires a write_cfgmem-style config-memory
+  write, which is not part of the default flow and is NOT something this
+  script does.
+
+
+Notes
+-----
+- The one-shot greeting in the current test program is a boot-time event;
+  do not expect it to repeat.
+- The board also has 256 MB of DDR3L that is not yet wired (Phase 7).
+  The program you upload today executes entirely from the 32 KiB on-chip BRAM.
