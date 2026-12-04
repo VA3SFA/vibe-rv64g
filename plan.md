@@ -225,7 +225,67 @@ progress tracking, commit major changes, test RTL on the board).
     instructions; board test procedure; known limitations + roadmap (this plan).
 - [ ] NOT started; the directory must not be created until the user asks.
 
+### Phase 9: Ethernet MAC (plan only — NOT started)
+- [ ] 10/100 Ethernet MAC for the board's TI DP83848J PHY (MII interface) with a
+      Wishbone B4 slave interface so the CPU can reach it as a WB-compatible
+      slot (in place of a dedicated WB master window).
+  - Hardware: Arty A7-100T ships an RJ45 10/100 port + TI DP83848J PHY (MII
+    mode, 25 MHz reference clock). MII pins (from the official Digilent XDC):
+    - REF_CLK G18, RSTN C16, CRS G14, COL D17
+    - TX: TX_CLK H16, TX_EN H15, TXD[0..3] H14/J14/J13/H17
+    - RX: RX_CLK F15, RX_DV G16, RXD[0..3] D18/E17/E18/G17, RXERR C17
+    - PHY: MDIO K13, MDC F16
+  - Scope (small, honest): TX/RX MAC + MII PHY shim (auto-negotiation enable,
+    default config), Wishbone B4 slave port, RX ring + TX ring in the system
+    memory, software-visible status/control registers. Written from scratch in
+    VHDL (no Xilinx IP, no Wishbone IP cores).
+  - Integration: `constraints/arty_a7.xdc` + `top.vhdl` + FuseSoC file list +
+    `system_bus.vhdl` (or a new WB-bridge module that translates the fabric's
+    CPU bus into Wishbone-B4 for this peripheral).
+  - Deferred: TCP/IP stack, multicast/VLAN, jumbo frames, loopback/PHY
+    auto-negotiation bring-up, timing closure at 50 MHz.
+- [ ] Confirm the exact PHY mode (MII vs RMII vs RGMII) + 25 MHz ref-clk
+      generation strategy from the Digilent reference manual + PHY datasheet
+      before writing RTL.
+
+### Phase 10: Multiple RISC-V cores (plan only — NOT started)
+- [ ] Instantiate 2+ Harts of the RV64G core in `top.vhdl` ("see what it takes").
+  - What it takes:
+    - bus arbitration in front of the single system bus (or per-hart address
+      windows) — currently one CPU drives a single-driver mux;
+    - per-hart interrupts: per-hart CLINT (mtime/mtimecmp), per-hart mhartid,
+      trap routing to each hart's mtvec;
+    - shared-memory discipline: today's BRAM is shared (one 32 KiB image);
+      multi-hart needs a clear split (private BRAM vs shared) + load/store
+      ordering rules;
+    - per-hart reset/vector space; per-hart debug/JTAG routing;
+    - FuseSoC + constraints + `top.vhdl` changes; test program per hart.
+  - This is a study/exploration phase — produce the engineering report
+    (effort estimate, risks, arbitration scheme) before any RTL rewrite.
+- [ ] No RTL written until the report is accepted.
+
+### Phase 11: SPI display controller (plan only — NOT started)
+- [ ] SPI master (full duplex, SPI mode 0/1) driving a display over SPI, with
+      a Wishbone interface (same pattern as Phase 9).
+  - Hardware options (from the official Digilent XDC): ChipKit header SPI
+    (miso G1, mosi H1, sck F1, ss C1) and any of the 4 Pmod headers (JA/JB/JC/JD).
+    Default candidate: ChipKit SPI pins; Pmod wiring stays an option.
+  - Scope: SPI controller + display-protocol shim (byte-oriented Wishbone/MMIO
+    command + data path), no display panel is attached — bring-up verified in
+    simulation + via bit-banged test pattern.
+  - Deferred: actual panel bring-up; no board wiring exists yet.
+- [ ] Confirm the display target (mono vs color) and protocol before RTL.
+
 ## Progress Log
+
+- **2026-12-03 (later)**: three new plan-only phases added —
+  Phase 9 (Ethernet MAC @TI DP83848J, Wishbone B4 slave, 10/100 MII),
+  Phase 10 (multiple RISC-V cores — study/exploration),
+  Phase 11 (SPI display controller — ChipKit/Pmod SPI).
+  Phases are plan-only; no RTL written. Also answered: how to program the
+  board with compiler-built code (toolchain + freestanding C → linker script →
+  objcopy → wrap into the BRAM initializer → rebuild → program via Vivado
+  hw_manager), and the JTAG facts.
 
 - **2026-12-03**: Phase 4/5 landed and the board programmed.
   - Decoder fix: OP-IMM funct7==0 case is no longer rejected as illegal (the
