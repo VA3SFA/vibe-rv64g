@@ -198,21 +198,42 @@ progress tracking, commit major changes, test RTL on the board).
 - [ ] 256 MB DDR3L controller for the ARTY A7 (`xc7a100tcsg324-1`)
   - Existing state: the only RAM is the 32 KiB on-chip BRAM
     (`src/fabric/memory.vhdl`, 4096 cells x 64-bit, base 0x00000000). The board
-    ships 256 MB of DDR3L; the pins are not yet constrained or driven (the
-    exact part number and geometry are to be confirmed from the Digilent
-    pinout + JEDEC datasheet — see the Phase 7 bullet below).
+    ships 256 MB of DDR3L; the pins are not yet constrained or driven.
   - Goal: extend the memory map to address the 256 MB of external DDR3L while
     keeping the BRAM window (0x00000000) intact for the current test program.
     The external window will be assigned a base address (e.g. 0x80000000) and
     routed through `system_bus.vhdl`.
   - Constraints: pure VHDL (no IP cores, no Xilinx productivity-tool downloads);
-    FuseSoC file list + `constraints/arty_a7.xdc` extended with the DDR3L pins
-    (CKE/CK/CA/BA/RAS/CAS/WE/DQ/DQS/DM/ODT etc.).
+    FuseSoC file list + `constraints/arty_a7.xdc` extended with the DDR3L pins.
+  - Confirmed facts (2026-12-03 — against the Digilent pinout + the official
+    master XDC in `contrib/Arty-A7-100-Master.xdc`; the full reference manual
+    is in `contrib/Arty-A7-Reference-Manual.pdf`):
+    - Part: MT41K128M16JT-125 (Micron) — single rank, 256 MB, 16-bit bus,
+      1.35 V DDR3L, 667 MT/s (3000 ps max period), input clock 166.667 MHz
+      (6000 ps); data mask enabled; ODT; 50-ohm controlled single-ended traces
+      with 50-ohm internal terminations.
+    - Bank 34, INTERNAL_VREF 0.675 V; SSTL135 (DQ/DQS/CLK: DIFF_SSTL135 /
+      SSTL135), SLEW=FAST; DQ/DQS IN_TERM=UNTUNED_SPLIT_40.
+    - Pins:
+      A[13:0] R2 M6 N4 T1 N6 R7 V6 U7 R8 V7 R6 U6 T6 T8
+      BA[2:0] R1 P4 P2
+      DQ[7:0]  K5 L3 K3 L6 M3 M1 L4 M2
+      DQ[15:8] V4 T5 U4 V5 V1 T3 U3 R3
+      DM[1:0]  L1 U1
+      DQS_P[1:0] N2 U2  /  DQS_N[1:0] N1 V2
+      CLK_P/CLK_N U9/V9  /  CKE N5  /  ODT R5
+      CS_N U8  /  RAS_N P3  /  CAS_N M4  /  WE_N P5  /  RESET_N K6
+  - Cache decision (confirmed 2026-12-03): do NOT build a cache for the
+    BRAM-only fabric. The on-BRAM path is zero-miss, single-cycle access; a
+    tag/index layer in front of it buys nothing and adds logic + latency.
+    The 32 KiB BRAM window is kept intact as the boot image / program space.
+    A small L1 buffer for DDR3L is only justified once Phase 7 lands — BRAM
+    as the cache/buffer hiding DDR3L read latency.
   - Deferred: timing closure at the target clock, read-latency tuning, and a
     board-level smoke test (write/read pattern check, not a full OS).
-- [ ] **Confirm exact DDR3L geometry + pin assignments against the Digilent
-      Arty-A7-100 pinout and the JEDEC DDR3L datasheet before any RTL is
-      written** (do not guess pins or timings).
+- [ ] Confirm the exact geometry + timing from the JEDEC datasheet (bank/col
+      addressing, CAS/RAS timing) before any RTL is written — no pins or
+      timings are guessed.
 
 ### Phase 8: Documentation package (plan only — NOT started)
 - [ ] Create `doc/` directory with three subdirectories:
@@ -277,6 +298,17 @@ progress tracking, commit major changes, test RTL on the board).
 - [ ] Confirm the display target (mono vs color) and protocol before RTL.
 
 ## Progress Log
+
+- **2026-12-03 (later still)**: repo root cleaned. Vivado/XSIM byproducts
+  (`*.jou`/`.log`/`.pb`, `xsim.dir/`, `.Xil/`) moved under `build/` (logs in
+  `build/logs/`). Untracked scratch files removed (stray redirect artifact,
+  postscript byproduct, log dumps, empty screenlog, `prompt.txt` — the original
+  task statement). `contrib/` now holds the official Digilent Arty-A7 docs
+  (reference manual PDF + master XDC). `doc/upload-code.txt` added (how to
+  upload code to the RISC-V core). `prog/program.tcl` added (repo-local JTAG
+  programming script). Phase 7 moved to "confirmed facts" state (pins, parts,
+  I/O standards, cache decision) — still plan-only; JEDEC geometry/timing still
+  to be confirmed before any RTL. Full doc package remains plan-only (Phase 8).
 
 - **2026-12-03 (later)**: three new plan-only phases added —
   Phase 9 (Ethernet MAC @TI DP83848J, Wishbone B4 slave, 10/100 MII),
