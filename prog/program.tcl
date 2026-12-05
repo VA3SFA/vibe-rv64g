@@ -4,22 +4,23 @@
 # (a VOLATILE load). It does NOT write the Quad-SPI flash — the boot/flash
 # contents are unchanged. See doc/upload-code.txt.
 #
-# Usage (from the repository root, with the Vivado settings sourced):
+# Usage (from anywhere, with the Vivado settings sourced):
 #   source /opt/Xilinx/Vivado/2021.1/settings64.csh
-#   set PROGRAM_BIT build/riscv_core_0/arty_a7-vivado/riscv_core_0.runs/impl_1/top.bit
 #   vivado -mode batch -source prog/program.tcl
 #
-# If PROGRAM_BIT is unset, the default FuseSoC build output is used.
+# If PROGRAM_BIT is unset, the default FuseSoC build output is used (resolved
+# relative to this script, so the script can be run from any cwd).
 # The board boots immediately at the end of programming — run a UART reader
 # BEFORE this script starts.
 
 if {![info exists PROGRAM_BIT]} {
-    set PROGRAM_BIT "build/riscv_core_0/arty_a7-vivado/riscv_core_0.runs/impl_1/top.bit"
+    set _script_dir [file dirname [info script]]
+    set PROGRAM_BIT [file join $_script_dir ".." "build/riscv_core_0/arty_a7-vivado/riscv_core_0.runs/impl_1/top.bit"]
 }
 
 if {![file exists $PROGRAM_BIT]} {
     error "Bitstream not found: $PROGRAM_BIT — build it first:
-      FUSESOC_CORES=. fusesoc run --target arty_a7 riscv_core"
+      make build"
 }
 
 puts "Opening hw_manager..."

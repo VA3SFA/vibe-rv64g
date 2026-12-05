@@ -8,22 +8,27 @@
 -- is untouched).
 --
 -- Chain semantics (host-driven, no CPU involvement):
---   - shifts in on the DRCK rising edge (diagnostic build: unconditional, i.e.
---     not gated on SHIFT/SEL -- see the verification note below)
---   - resets on the boundary-scan RESET state
+--   - shifts on the DRCK rising edge, gated to the SHIFT state only (DRCK is
+--     a level that pulses with TCK during SHIFT/CAPTURE and stays HIGH in
+--     rest states -- it must not be trusted as a free-running clock)
 --   - TDO pass-through: the primitive registers the fabric TDO on the falling edge
 --     of TCK (per UG470) and gates the external TDO pin; the fabric side just
 --     holds the value.
 --
--- Verification status (2026-12-04, this session):
+-- Verification status (2026-12-05, this session):
 --   - OpenOCD + IDCODE (standard boundary-scan path): WORKS (drscan returns the
 --     device IDCODE 0x13631093). FT2232H ch A, config chain untouched.
---   - USER1 fabric chain: NOT VERIFIED. irscan(USER1) succeeds but drscan of a
---     known 32-bit value returns 0x00000000 on the board (tested with both a
---     SHIFT-only gate and a completely unconditional shift). The RTL is written
---     and builds green; the wire-level USER1 chain does not respond -- see
---     doc/planning.md, Phase 12, for the honest status. Do NOT treat the USER1
---     chain as working; do not rely on it for BRAM loading yet.
+--   - USER1 fabric chain: VERIFIED on the board. Echo test passes: push
+--     0xA5A5A5A5 / 0x00000001 / 0xDEADBEEF / 0xFFFFFFFF / 0x01234567, then
+--     present zeros and read the pattern back -- all echo correctly.
+--     Root cause of the earlier 0x00000000 result on the first drscan: the
+--     shift was unconditional on DRCK (a level -- it pulses with TCK during
+--     SHIFT/CAPTURE and stays HIGH in rest states), so the chain shifted
+--     during CAPTURE/rest/IR-update transitions and corrupted it. Gating the
+--     shift on SEL & SHIFT (i.e. only during the SHIFT state) fixed it.
+--     Do NOT rely on it for BRAM loading yet -- it is proven only as a 32-bit
+--     shift register over the wire, not for BRAM loading. See doc/planning.md,
+--     Phase 12, for the full status.
 --
 -- The Pmod JB CPU-driven soft TAP (jtag_controller.vhdl) is kept intact as a
 -- separate legacy path — it is NOT replaced by this module (Option A coexist).
@@ -98,14 +103,14 @@ begin
             TDO     => scan(0)
         );
 
-    -- Shift on the data-register clock (DRCK); only when this chain's USER
-    -- instruction is active and the host is in the SHIFT state.
+    -- Shift on the data-register clock (DRCK). DRCK is a level that pulses
+    -- with TCK during SHIFT and CAPTURE, and is HIGH during rest states,
+    -- so it must NOT be trusted as a free-running clock: gate the shift on
+    -- the decoded states so the chain shifts only during the SHIFT state.
     process(drck_s)
     begin
         if rising_edge(drck_s) then
-            if reset_s = '1' then
-                scan <= (others => '0');
-            else
+            if sel_s = '1' and shift_s = '1' then
                 scan(31) <= tdi_s;
                 scan(30 downto 0) <= scan(31 downto 1);
             end if;

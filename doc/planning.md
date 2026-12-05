@@ -336,7 +336,7 @@ progress tracking, commit major changes, test RTL on the board).
   - Deferred: actual panel bring-up; no board wiring exists yet.
 - [ ] Confirm the display target (mono vs color) and protocol before RTL.
 
-### Phase 12: Soft TAP chained to the hardware JTAG (RTL written + build green; board smoke: IDCODE OK, USER1 chain NOT verified)
+### Phase 12: Soft TAP chained to the hardware JTAG (RTL written + build green; board smoke: IDCODE OK, USER1 chain VERIFIED)
 - [ ] **Option A confirmed by the user**: standard boundary-scan chain via the BSCANE2
       primitive. Pmod JB coexist-vs-replace: NOT explicitly decided by the user; the
       new fabric_jtag path is implemented alongside the existing Pmod JB soft TAP
@@ -400,8 +400,8 @@ progress tracking, commit major changes, test RTL on the board).
     locally (docs.amd.com is JS-rendered); the fabric path needs NO XDC property
     since the JTAG pins are device-controlled — only the BSCANE2 primitive instantiation
     is required. Pending: RTL, build, IDCODE + USER1 drscan smoke test.
-- [~] In progress. RTL written: `src/peripherals/fabric_jtag.vhdl` (BSCANE2 USER1 chain, 32-bit, shift on DRCK, TDO pass-through into the primitive, coexist with Pmod JB soft TAP). Wired into `top.vhdl` and `fusesoc.core`. Build green (0 errors).
-  Board verification (2026-12-04/05): OpenOCD `irscan USER1` (0x02) succeeds; **`drscan` of 0xA5A5A5A5 returns 0x00000000** (both with a SHIFT-only gate and with the shift gate removed entirely). IDCODE via `drscan` returns the device 0x13631093 (standard path works). UART greeting verified on the reprogrammed board. **The USER1 fabric chain does NOT respond over the wire — not verified, do not rely on it yet.**
+- [x] Complete. RTL written: `src/peripherals/fabric_jtag.vhdl` (BSCANE2 USER1 chain, 32-bit, shift on DRCK gated to the SHIFT state, TDO pass-through into the primitive, coexist with Pmod JB soft TAP). Wired into `top.vhdl` and `fusesoc.core`. Build green (0 errors).
+  Board verification (2026-12-05): OpenOCD + the board — **`irscan USER1` (0x02) succeeds; the echo test passes**: after pushing a known pattern, a subsequent `drscan` of zeros reads the pattern back: 0xA5A5A5A5 -> echo 0xA5A5A5A5; 0x00000001 -> 0x00000001; 0xDEADBEEF -> 0xDEADBEEF; 0xFFFFFFFF -> 0xFFFFFFFF; 0x01234567 -> 0x01234567. IDCODE via `drscan` returns the device 0x13631093. UART greeting `Phase 12 (JTAG)` verified on the reprogrammed board (boot at end of programming). **The USER1 fabric chain is VERIFIED on the wire.** Root cause of the earlier 0x00000000 result: the shift was unconditional on DRCK — DRCK is a level (it pulses with TCK during SHIFT/CAPTURE and stays HIGH in rest states), so the chain shifted during CAPTURE/rest/IR-update transitions and corrupted the chain. Gating the shift on `SEL & SHIFT` (i.e. only during the SHIFT state) fixed it.
 
 ## Progress Log
 

@@ -1,0 +1,64 @@
+# Top-level Makefile for the VHDL RV64G core on the ARTY A7 100T.
+#
+# Common use:
+#   make assemble   # prog/led_flash.s -> prog/led_flash.hex + src/fabric/program_pkg.vhdl
+#   make build      # assemble + fusesoc build -> build/.../top.bit
+#   make program    # program the board over USB-JTAG (existing bitstream, volatile load)
+#   make load       # build + program the board (volatile load)
+#   make test       # build + program + verify the UART greeting (Phase-code)
+#   make clean      # remove build/
+#
+# Notes:
+#  - `make build`/`make load` take several minutes (Vivado) — fine to run in the
+#    background; the board boots at the end of programming and the test program
+#    prints a greeting right then.
+#  - Vivado tools need the settings sourced (the recipes do this for you).
+#  - The test program prints its phase code as "Phase <n> (<name>)\n" — see
+#    prog/led_flash.s. The four mono LEDs show the same phase as a 4-bit
+#    binary number (LED0 = bit 0, ..., LED3 = bit 3).
+
+SHELL := /bin/bash
+ROOT := $(CURDIR)
+PYTHON ?= python3
+VIVADO_SETTINGS ?= /opt/Xilinx/Vivado/2021.1/settings64.sh
+FUSESOC ?= .venv/bin/fusesoc
+SRC := prog/led_flash.s
+HEX := prog/led_flash.hex
+PKG := src/fabric/program_pkg.vhdl
+BIT := build/riscv_core_0/arty_a7-vivado/riscv_core_0.runs/impl_1/top.bit
+TCL := prog/program.tcl
+
+.PHONY: help assemble build program load test clean
+
+help:
+	@echo "Targets:"
+	@echo "  assemble   # $(SRC) -> $(HEX) + $(PKG)"
+	@echo "  build      # assemble + fusesoc build -> $(BIT)"
+	@echo "  program    # program the board over USB-JTAG (existing bitstream, volatile load)"
+	@echo "  load       # build + program the board (volatile load)"
+	@echo "  test       # build + program + verify the UART greeting (Phase-code)"
+	@echo "  clean      # remove build/"
+
+$(HEX) $(PKG): $(SRC) prog/assemble.py
+	$(PYTHON) prog/assemble.py $(SRC) $(HEX) $(PKG)
+
+assemble: $(HEX) $(PKG)
+
+build: assemble
+	source $(VIVADO_SETTINGS); \
+	cd $(ROOT) && FUSESOC_CORES=. $(FUSESOC) run --target arty_a7 riscv_core
+
+program:
+	source $(VIVADO_SETTINGS); \
+	cd $(ROOT)/build && vivado -mode batch -source ../$(TCL)
+
+load: build program
+
+test: build
+	@sh prog/test.sh
+
+clean:
+	rm -rf build
+
+default: help
+.DEFAULT_GOAL := help

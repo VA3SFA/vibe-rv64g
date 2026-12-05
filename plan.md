@@ -17,13 +17,13 @@ Board programming = volatile JTAG load (`prog/program.tcl`).
 | Phase 8 — doc/package | 🔴 plan-only (needs user's explicit ask) — NOTE: `doc/planning.md` was created as the plan-detail home, NOT the full Phase 8 package |
 | Phase 9 — Ethernet MAC | 🟡 RTL + sim + build green; **NOT committed / not board-verified**. Temp unicast MAC `72:B8:04:2D:C6:CC`. Link NOT verified — no peer attached. |
 | Phase 10/11 — multi-core / SPI display | 🔴 plan-only (study) |
-| Phase 12 — hardware JTAG chain (Option A) | 🟡 RTL written, build green, programmed; IDCODE works; USER1 chain returns 0x00000000 — NOT verified |
+| Phase 12 — hardware JTAG chain (Option A) | 🟢 RTL written, build green, programmed; IDCODE works; USER1 chain VERIFIED (echo test passes: 0xA5A5A5A5, 0x00000001, 0xDEADBEEF, 0xFFFFFFFF, 0x01234567 all echo back on the board) |
 
 ## Remaining work
 
 - [x] **Phase 9 commit** — RTL + wiring + plan files committed (this session).
 - [ ] **Phase 9 done**: firmware that polls STATUS/CRS/COL (link-status reporting over UART) + real cable + link check. A real ARP/DHCP test still needs a firmware frame builder + a cabled peer.
-- [~] **Phase 12** (RTL + build green): `src/peripherals/fabric_jtag.vhdl` (BSCANE2 USER1 chain) written, wired into top.vhdl, build green, board programmed — **but USER1 `drscan` returns 0x00000000 on the wire (NOT verified)**. IDCODE path verified (0x13631093). OpenOCD smoke test + USER1 debugging pending. Pmod JB coexist (kept) — remove only on explicit user instruction.
+- [x] **Phase 12** (RTL + build green + board verified): `src/peripherals/fabric_jtag.vhdl` (BSCANE2 USER1 chain, shift gated on SEL & SHIFT) written, wired into top.vhdl, build green, board programmed — **USER1 chain verified: echo test passes for 5 patterns** (push 0xA5A5A5A5/0x00000001/0xDEADBEEF/0xFFFFFFFF/0x01234567, present zeros, read the pattern back). IDCODE path verified (0x13631093). Pmod JB coexist (kept) — remove only on explicit user instruction. Root cause of the earlier 0x00000000 result: the shift was unconditional on DRCK (a level), so the chain corrupted itself during CAPTURE/rest/IR-update transitions.
 - [ ] **Phase 7 DDR3L**: confirm exact JEDEC geometry/timing from the datasheet before any RTL — then implement, verify, board-test.
 - [ ] **Phase 8**: doc/ package (only when the user explicitly asks).
 
