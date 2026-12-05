@@ -17,13 +17,13 @@ Board programming = volatile JTAG load (`prog/program.tcl`).
 | Phase 8 — doc/package | 🔴 plan-only (needs user's explicit ask) — NOTE: `doc/planning.md` was created as the plan-detail home, NOT the full Phase 8 package |
 | Phase 9 — Ethernet MAC | 🟡 RTL + sim + build green; **NOT committed / not board-verified**. Temp unicast MAC `72:B8:04:2D:C6:CC`. Link NOT verified — no peer attached. |
 | Phase 10/11 — multi-core / SPI display | 🔴 plan-only (study) |
-| Phase 12 — hardware JTAG chain (Option A) | 🟡 in progress: BSCANE2 verified (UG470 + BSDL + sim model); RTL/build/smoke test pending (see below) |
+| Phase 12 — hardware JTAG chain (Option A) | 🟡 RTL written, build green, programmed; IDCODE works; USER1 chain returns 0x00000000 — NOT verified |
 
 ## Remaining work
 
 - [x] **Phase 9 commit** — RTL + wiring + plan files committed (this session).
 - [ ] **Phase 9 done**: firmware that polls STATUS/CRS/COL (link-status reporting over UART) + real cable + link check. A real ARP/DHCP test still needs a firmware frame builder + a cabled peer.
-- [ ] **Phase 12**: `src/peripherals/fabric_jtag.vhdl` (BSCANE2 USER1 chain) → build → program → OpenOCD smoke (IDCODE + USER1 drscan). Pmod JB coexist (kept) — remove only on explicit user instruction.
+- [~] **Phase 12** (RTL + build green): `src/peripherals/fabric_jtag.vhdl` (BSCANE2 USER1 chain) written, wired into top.vhdl, build green, board programmed — **but USER1 `drscan` returns 0x00000000 on the wire (NOT verified)**. IDCODE path verified (0x13631093). OpenOCD smoke test + USER1 debugging pending. Pmod JB coexist (kept) — remove only on explicit user instruction.
 - [ ] **Phase 7 DDR3L**: confirm exact JEDEC geometry/timing from the datasheet before any RTL — then implement, verify, board-test.
 - [ ] **Phase 8**: doc/ package (only when the user explicitly asks).
 

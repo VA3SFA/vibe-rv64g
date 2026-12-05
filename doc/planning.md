@@ -336,7 +336,7 @@ progress tracking, commit major changes, test RTL on the board).
   - Deferred: actual panel bring-up; no board wiring exists yet.
 - [ ] Confirm the display target (mono vs color) and protocol before RTL.
 
-### Phase 12: Soft TAP chained to the hardware JTAG (in progress — verification done, RTL/smoke test pending)
+### Phase 12: Soft TAP chained to the hardware JTAG (RTL written + build green; board smoke: IDCODE OK, USER1 chain NOT verified)
 - [ ] **Option A confirmed by the user**: standard boundary-scan chain via the BSCANE2
       primitive. Pmod JB coexist-vs-replace: NOT explicitly decided by the user; the
       new fabric_jtag path is implemented alongside the existing Pmod JB soft TAP
@@ -400,7 +400,8 @@ progress tracking, commit major changes, test RTL on the board).
     locally (docs.amd.com is JS-rendered); the fabric path needs NO XDC property
     since the JTAG pins are device-controlled — only the BSCANE2 primitive instantiation
     is required. Pending: RTL, build, IDCODE + USER1 drscan smoke test.
-- [ ] In progress.
+- [~] In progress. RTL written: `src/peripherals/fabric_jtag.vhdl` (BSCANE2 USER1 chain, 32-bit, shift on DRCK, TDO pass-through into the primitive, coexist with Pmod JB soft TAP). Wired into `top.vhdl` and `fusesoc.core`. Build green (0 errors).
+  Board verification (2026-12-04/05): OpenOCD `irscan USER1` (0x02) succeeds; **`drscan` of 0xA5A5A5A5 returns 0x00000000** (both with a SHIFT-only gate and with the shift gate removed entirely). IDCODE via `drscan` returns the device 0x13631093 (standard path works). UART greeting verified on the reprogrammed board. **The USER1 fabric chain does NOT respond over the wire — not verified, do not rely on it yet.**
 
 ## Progress Log
 

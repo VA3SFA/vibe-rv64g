@@ -98,6 +98,13 @@ architecture rtl of top is
     signal trap_pulse : std_logic;
     signal led_rgb_out : std_logic_vector(11 downto 0);
 
+    -- Fabric-side USER1 boundary-scan chain (BSCANE2), host-driven over the
+    -- hard JTAG (see src/peripherals/fabric_jtag.vhdl). Coexists with the Pmod JB
+    -- soft TAP (legacy path).
+    component fabric_jtag
+        generic (JTAG_CHAIN : integer := 1);
+    end component;
+
 begin
 
     -- 100 MHz fabric clock -> 50 MHz core clock (divide by 2)
@@ -212,4 +219,10 @@ begin
     led3_g <= led_rgb_out(10);
     led3_b <= led_rgb_out(9);
 
+
+    -- Instantiate the fabric USER1 chain (hard JTAG boundary-scan, host-driven)
+    fabric_jtag_inst : fabric_jtag
+        generic map (JTAG_CHAIN => 1);
+
 end architecture rtl;
+

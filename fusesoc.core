@@ -15,6 +15,7 @@ filesets:
             - src/peripherals/uart_controller.vhdl     : {file_type: vhdlSource-2008}
             - src/peripherals/gpio_controller.vhdl     : {file_type: vhdlSource-2008}
             - src/peripherals/jtag_controller.vhdl     : {file_type: vhdlSource-2008}
+            - src/peripherals/fabric_jtag.vhdl          : {file_type: vhdlSource-2008}
             - src/peripherals/usb_host_controller.vhdl : {file_type: vhdlSource-2008}
             - src/peripherals/xadc_controller.vhdl     : {file_type: vhdlSource-2008}
             - src/fabric/memory.vhdl             : {file_type: vhdlSource-2008}
