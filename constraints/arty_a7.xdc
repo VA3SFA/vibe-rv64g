@@ -79,3 +79,32 @@ set_property -dict { PACKAGE_PIN E6  IOSTANDARD LVCMOS33 } [get_ports { vaux13_p
 set_property -dict { PACKAGE_PIN E5  IOSTANDARD LVCMOS33 } [get_ports { vaux13_n }]
 set_property -dict { PACKAGE_PIN A4  IOSTANDARD LVCMOS33 } [get_ports { vaux14_p }]
 set_property -dict { PACKAGE_PIN A3  IOSTANDARD LVCMOS33 } [get_ports { vaux14_n }]
+
+# --- Ethernet PHY (MII) ---
+# PHY: REF_CLK (out, 25 MHz in-module), RSTN (out), TX_CLK (in, PHY-provided),
+# TX_EN/TXD (out), RX_CLK (in, PHY-provided), RX_DV/RXD/RXERR (in), CRS/COL (in),
+# MDIO/MDC (out, unused in this MVP)
+set_property -dict { PACKAGE_PIN G18 IOSTANDARD LVCMOS33 } [get_ports { eth_ref_clk  }]
+set_property -dict { PACKAGE_PIN C16 IOSTANDARD LVCMOS33 } [get_ports { eth_phy_rstn }]
+set_property -dict { PACKAGE_PIN H16 IOSTANDARD LVCMOS33 } [get_ports { eth_tx_clk   }]
+set_property -dict { PACKAGE_PIN H15 IOSTANDARD LVCMOS33 } [get_ports { eth_tx_en    }]
+set_property -dict { PACKAGE_PIN H14 IOSTANDARD LVCMOS33 } [get_ports { eth_txd[0]   }]
+set_property -dict { PACKAGE_PIN J14 IOSTANDARD LVCMOS33 } [get_ports { eth_txd[1]   }]
+set_property -dict { PACKAGE_PIN J13 IOSTANDARD LVCMOS33 } [get_ports { eth_txd[2]   }]
+set_property -dict { PACKAGE_PIN H17 IOSTANDARD LVCMOS33 } [get_ports { eth_txd[3]   }]
+set_property -dict { PACKAGE_PIN F15 IOSTANDARD LVCMOS33 } [get_ports { eth_rx_clk   }]
+set_property -dict { PACKAGE_PIN G16 IOSTANDARD LVCMOS33 } [get_ports { eth_rx_dv    }]
+set_property -dict { PACKAGE_PIN D18 IOSTANDARD LVCMOS33 } [get_ports { eth_rxd[0]   }]
+set_property -dict { PACKAGE_PIN E17 IOSTANDARD LVCMOS33 } [get_ports { eth_rxd[1]   }]
+set_property -dict { PACKAGE_PIN E18 IOSTANDARD LVCMOS33 } [get_ports { eth_rxd[2]   }]
+set_property -dict { PACKAGE_PIN G17 IOSTANDARD LVCMOS33 } [get_ports { eth_rxd[3]   }]
+set_property -dict { PACKAGE_PIN C17 IOSTANDARD LVCMOS33 } [get_ports { eth_rx_err   }]
+set_property -dict { PACKAGE_PIN G14 IOSTANDARD LVCMOS33 } [get_ports { eth_crs     }]
+set_property -dict { PACKAGE_PIN D17 IOSTANDARD LVCMOS33 } [get_ports { eth_col     }]
+set_property -dict { PACKAGE_PIN K13 IOSTANDARD LVCMOS33 } [get_ports { eth_mdio     }]
+set_property -dict { PACKAGE_PIN F16 IOSTANDARD LVCMOS33 } [get_ports { eth_mdc      }]
+
+# The PHY's TX/RX clocks are asynchronous to the core clock; the MAC's
+# dual-clock async FIFOs and 2-flop reset/gate chains handle the CDC.
+set_false_path -from [get_ports { eth_tx_clk }]
+set_false_path -from [get_ports { eth_rx_clk }]

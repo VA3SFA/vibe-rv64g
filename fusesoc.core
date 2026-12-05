@@ -19,6 +19,8 @@ filesets:
             - src/peripherals/xadc_controller.vhdl     : {file_type: vhdlSource-2008}
             - src/fabric/memory.vhdl             : {file_type: vhdlSource-2008}
             - src/fabric/system_bus.vhdl         : {file_type: vhdlSource-2008}
+            - src/fabric/async_fifo.vhdl         : {file_type: vhdlSource-2008}
+            - src/peripherals/ethernet_mac.vhdl  : {file_type: vhdlSource-2008}
             - src/top.vhdl                       : {file_type: vhdlSource-2008}
         logical_name: riscv_core
 

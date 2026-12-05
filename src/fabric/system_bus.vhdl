@@ -80,7 +80,22 @@ entity system_bus is
         vaux14_p  : in  std_logic;
         vaux14_n  : in  std_logic;
         vaux15_p  : in  std_logic;
-        vaux15_n  : in  std_logic
+        vaux15_n  : in  std_logic;
+
+        -- Ethernet MII pins (Pmod JD or fixed board net)
+        eth_ref_clk  : out std_logic;
+        eth_phy_rstn : out std_logic;
+        eth_tx_clk   : in  std_logic;
+        eth_tx_en    : out std_logic;
+        eth_txd      : out std_logic_vector(3 downto 0);
+        eth_rx_clk   : in  std_logic;
+        eth_rx_dv    : in  std_logic;
+        eth_rxd      : in  std_logic_vector(3 downto 0);
+        eth_rx_err   : in  std_logic;
+        eth_crs      : in  std_logic;
+        eth_col      : in  std_logic;
+        eth_mdio     : out std_logic;
+        eth_mdc      : out std_logic
     );
 end entity system_bus;
 
@@ -96,6 +111,7 @@ architecture rtl of system_bus is
     signal is_jtag : std_logic;
     signal is_xadc : std_logic;
     signal is_clint: std_logic;
+    signal is_eth  : std_logic;
 
     signal bram_rdata  : std_logic_vector(63 downto 0);
     signal bram_ready  : std_logic;
@@ -109,6 +125,8 @@ architecture rtl of system_bus is
     signal jtag_ready  : std_logic;
     signal xadc_rdata  : std_logic_vector(63 downto 0);
     signal xadc_ready  : std_logic;
+    signal eth_rdata   : std_logic_vector(63 downto 0);
+    signal eth_ready   : std_logic;
 
     -- CLINT mtime counter
     signal mtime_counter : unsigned(63 downto 0) := (others => '0');
@@ -130,6 +148,8 @@ architecture rtl of system_bus is
     signal jtag_we  : std_logic;
     signal xadc_re  : std_logic;
     signal xadc_we  : std_logic;
+    signal eth_re   : std_logic;
+    signal eth_we   : std_logic;
 
     -- Peripherals return values zero-extended at byte 0; shift them into the
     -- (addr & 7) byte slot to match the aligned-cell bus contract that the
@@ -155,6 +175,7 @@ begin
     is_jtag  <= '1' when (unsigned(cpu_addr) >= x"40003000" and unsigned(cpu_addr) < x"40003200") else '0';
     is_xadc  <= '1' when (unsigned(cpu_addr) >= x"40004000" and unsigned(cpu_addr) < x"40004200") else '0';
     is_clint <= '1' when (unsigned(cpu_addr) >= x"40005000" and unsigned(cpu_addr) < x"40005200") else '0';
+    is_eth   <= '1' when (unsigned(cpu_addr) >= x"40006000" and unsigned(cpu_addr) < x"40007000") else '0';
 
     -- ---------------------------------------------------------------
     -- CLINT mtime counter (free-running 64-bit)
@@ -185,6 +206,8 @@ begin
     jtag_we  <= cpu_we  when is_jtag  = '1' else '0';
     xadc_re  <= cpu_re  when is_xadc  = '1' else '0';
     xadc_we  <= cpu_we  when is_xadc  = '1' else '0';
+    eth_re   <= cpu_re  when is_eth   = '1' else '0';
+    eth_we   <= cpu_we  when is_eth   = '1' else '0';
 
     -- ---------------------------------------------------------------
     -- BRAM
@@ -308,6 +331,34 @@ begin
         );
 
     -- ---------------------------------------------------------------
+    -- Ethernet MAC
+    -- ---------------------------------------------------------------
+    u_eth : entity work.ethernet_mac
+        port map (
+            clk       => clk,
+            rst_n     => rst_n,
+            addr      => cpu_addr,
+            re        => eth_re,
+            we        => eth_we,
+            wdata     => cpu_wdata,
+            rdata     => eth_rdata,
+            ready     => eth_ready,
+            ref_clk   => eth_ref_clk,
+            phy_rstn  => eth_phy_rstn,
+            tx_clk    => eth_tx_clk,
+            tx_en     => eth_tx_en,
+            txd       => eth_txd,
+            rx_clk    => eth_rx_clk,
+            rx_dv     => eth_rx_dv,
+            rxd       => eth_rxd,
+            rx_err    => eth_rx_err,
+            crs       => eth_crs,
+            col       => eth_col,
+            mdio      => eth_mdio,
+            mdc       => eth_mdc
+        );
+
+    -- ---------------------------------------------------------------
     -- CLINT: read-only window over the mtime counter
     -- ---------------------------------------------------------------
     process(clk)
@@ -351,6 +402,7 @@ begin
                  jtag_ready  when is_jtag  = '1' else
                  xadc_ready  when is_xadc  = '1' else
                  clint_ready when is_clint = '1' else
+                 eth_ready  when is_eth   = '1' else
                  '0';
 
     cpu_rdata <= bram_rdata  when is_bram  = '1' else
@@ -360,6 +412,7 @@ begin
                  shift_cell(jtag_rdata,  mmio_off) when is_jtag  = '1' else
                  shift_cell(xadc_rdata,  mmio_off) when is_xadc  = '1' else
                  shift_cell(clint_rdata, mmio_off) when is_clint = '1' else
+                 shift_cell(eth_rdata,   mmio_off) when is_eth   = '1' else
                  (others => '0');
 
 end architecture rtl;

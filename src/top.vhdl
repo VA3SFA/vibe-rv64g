@@ -9,6 +9,8 @@
 --   jtag_tck/tms/tdi/tdo -> JTAG TAP (Pmod JB)
 --   usb_dp/usb_dm -> USB FS PHY stub (Pmod JD)
 --   vaux*_p/n -> XADC ADC inputs (ChipKit headers)
+--   eth_* -> Ethernet PHY (MII pins: REF_CLK out, RSTN out, TX/RX clocks in,
+--           TX_EN/TXD out, RX_DV/RXD/RXERR in, CRS/COL in, MDIO/MDC out)
 
 library ieee;
 use ieee.std_logic_1164.all;
@@ -57,7 +59,20 @@ entity top is
         vaux14_p : in  std_logic;
         vaux14_n : in  std_logic;
         vaux15_p : in  std_logic;
-        vaux15_n : in  std_logic
+        vaux15_n : in  std_logic;
+        eth_ref_clk  : out std_logic;
+        eth_phy_rstn : out std_logic;
+        eth_tx_clk   : in  std_logic;
+        eth_tx_en    : out std_logic;
+        eth_txd      : out std_logic_vector(3 downto 0);
+        eth_rx_clk   : in  std_logic;
+        eth_rx_dv    : in  std_logic;
+        eth_rxd      : in  std_logic_vector(3 downto 0);
+        eth_rx_err   : in  std_logic;
+        eth_crs      : in  std_logic;
+        eth_col      : in  std_logic;
+        eth_mdio     : out std_logic;
+        eth_mdc      : out std_logic
     );
 end entity top;
 
@@ -167,7 +182,20 @@ begin
             vaux14_p    => vaux14_p,
             vaux14_n    => vaux14_n,
             vaux15_p    => vaux15_p,
-            vaux15_n    => vaux15_n
+            vaux15_n    => vaux15_n,
+            eth_ref_clk  => eth_ref_clk,
+            eth_phy_rstn => eth_phy_rstn,
+            eth_tx_clk   => eth_tx_clk,
+            eth_tx_en    => eth_tx_en,
+            eth_txd      => eth_txd,
+            eth_rx_clk   => eth_rx_clk,
+            eth_rx_dv    => eth_rx_dv,
+            eth_rxd      => eth_rxd,
+            eth_rx_err   => eth_rx_err,
+            eth_crs      => eth_crs,
+            eth_col      => eth_col,
+            eth_mdio     => eth_mdio,
+            eth_mdc      => eth_mdc
         );
 
     -- RGB LED decomposition (active high, 12 pins)
