@@ -253,18 +253,21 @@ progress tracking, commit major changes, test RTL on the board).
       addressing, CAS/RAS timing) before any RTL is written — no pins or
       timings are guessed.
 
-### Phase 8: Documentation package (plan only — NOT started)
-- [ ] Create `doc/` directory with three subdirectories:
+### Phase 8: Documentation package (2026-12-05 — WRITTEN, rendered, committed)
+- [x] Create `doc/` directory with three subdirectories:
       - `doc/md/` (markdown source)
-      - `doc/pdf/` (rendered PDF)
-      - `doc/html/` (rendered HTML)
+      - `doc/pdf/` (rendered PDF — pdflatex via pandoc)
+      - `doc/html/` (rendered HTML — pandoc, `-s --toc`)
   - Content, per phase:
     architecture overview; RV64G coverage (implemented + deferred); MMIO map;
-    peripherals (UART/USB/GPIO/JTAG/XADC/CLINT/RAM); build & bitstream
+    peripherals (UART/USB/GPIO/JTAG/XADC/CLINT/RAM/Ethernet); build & bitstream
     instructions; board test procedure; known limitations + roadmap (this plan).
-- [ ] NOT started; the directory must not be created until the user asks.
+  - Package file: `doc/md/index.md` (~230 lines) -> `doc/pdf/index.pdf` (5 pages,
+    letter) + `doc/html/index.html`. Reproducible via `make docs`.
+  - Note: `doc/planning.md` remains the detailed plan/reference document; `doc/md/index.md`
+    is the packaged, reader-facing document.
 
-### Phase 9: Ethernet MAC (2026-12-04 — RTL + sim + build green; board test partially done)
+### Phase 9: Ethernet MAC (2026-12-05 — RTL + sim + build green; firmware board-verified; link NOT board-verified)
 - [x] 10/100 Ethernet MAC for the board's TI DP83848J PHY (MII interface).
   - **Deviation from the plan above**: implemented as an **MMIO slot in the
     existing system_bus pattern** (0x40006000), NOT a Wishbone B4 slave.
@@ -292,11 +295,14 @@ progress tracking, commit major changes, test RTL on the board).
     RX cell 0 bytes 0-7 + cell 1 bytes 8-9, TX nibbles + TX_DONE sticky +
     TX_START clear. Build green: 0 errors, DRC 0 errors (benign CFGBVS
     warning), bitstream written.
-  - Board test: programming DONE (startup HIGH) + UART greeting captured
-    (`LED flash test\n`). Ethernet link itself is NOT board-verified — the
-    hand-assembled program does not exercise the MAC, and there is no peer to
-    link against yet. Pending: firmware that polls CRS/COL via STATUS (host
-    side), then a real cable + link check.
+  - Board test (2026-12-05): firmware rewritten (`prog/led_flash.s`) to print
+    "Phase 9 (Ethernet)", enable the MAC (CONTROL=0x0E: MAC_EN|RX_EN|TX_EN),
+    settle ~1000 iterations, poll STATUS bit0 (CRS) for 1000 iterations, print
+    "LINK UP" or "LINK DOWN (no peer)", then enter the phase-display loop
+    (LED0+LED3 = 0x09). Live UART read-back confirmed: `Phase 9 (Ethernet)\nLINK DOWN (no peer)\n`
+    — MAC enable + STATUS read verified through the firmware. The link itself is
+    NOT board-verified — there is no peer attached (no cabled cable/host); a
+    real link check needs a cabled peer + a firmware frame builder (for ARP/DHCP).
   - **Temporary MAC address (2026-12-04, user-specified): 72:B8:04:2D:C6:CC**.
     NOTE: this is a software constant only -- the RTL has no MAC-address register;
     frames are emitted as raw bytes by firmware, so the MAC lives where the
@@ -405,6 +411,14 @@ progress tracking, commit major changes, test RTL on the board).
 
 ## Progress Log
 
+- **2026-12-05**: Phase 9 firmware board-verified + Phase 8 doc package written.
+  `prog/led_flash.s` rewritten (Phase 9 = 0x09 LED0+LED3) to print "Phase 9 (Ethernet)",
+  enable the MAC (CONTROL=0x0E), settle, poll STATUS bit0 (CRS) for 1000 iterations, print
+  "LINK UP"/"LINK DOWN (no peer)", then enter the phase-display loop. Build green, board
+  programmed, UART read-back: `Phase 9 (Ethernet)\nLINK DOWN (no peer)\n` (expected - no
+  peer attached). Phase 8: `doc/md/index.md` -> `doc/pdf/index.pdf` + `doc/html/index.html`
+  via `make docs` (pandoc 3.1.3 + pdflatex). Makefile gained a `docs` target.
+
 - **2026-12-04**: Phase 9 completed (RTL + sim + build; board test pending).
   - RX cell-read alignment fixed: the FIFO read-side now shows the head byte
     combinationally and the burst fill position is driven by pc (the pop
@@ -438,7 +452,7 @@ progress tracking, commit major changes, test RTL on the board).
   upload code to the RISC-V core). `prog/program.tcl` added (repo-local JTAG
   programming script). Phase 7 moved to "confirmed facts" state (pins, parts,
   I/O standards, cache decision) — still plan-only; JEDEC geometry/timing still
-  to be confirmed before any RTL. Full doc package remains plan-only (Phase 8).
+  to be confirmed before any RTL. Phase 8 doc package written 2026-12-05 (this file + `doc/md/index.md`).
 
 - **2026-12-03 (later)**: three new plan-only phases added —
   Phase 9 (Ethernet MAC @TI DP83848J, Wishbone B4 slave, 10/100 MII),

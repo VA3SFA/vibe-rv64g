@@ -6,6 +6,7 @@
 #   make program    # program the board over USB-JTAG (existing bitstream, volatile load)
 #   make load       # build + program the board (volatile load)
 #   make test       # build + program + verify the UART greeting (Phase-code)
+#   make docs       # render doc/md/index.md -> doc/pdf/index.pdf + doc/html/index.html
 #   make clean      # remove build/
 #
 # Notes:
@@ -28,7 +29,7 @@ PKG := src/fabric/program_pkg.vhdl
 BIT := build/riscv_core_0/arty_a7-vivado/riscv_core_0.runs/impl_1/top.bit
 TCL := prog/program.tcl
 
-.PHONY: help assemble build program load test clean
+.PHONY: help assemble build program load test docs clean
 
 help:
 	@echo "Targets:"
@@ -37,6 +38,7 @@ help:
 	@echo "  program    # program the board over USB-JTAG (existing bitstream, volatile load)"
 	@echo "  load       # build + program the board (volatile load)"
 	@echo "  test       # build + program + verify the UART greeting (Phase-code)"
+	@echo "  docs       # render the documentation package (md -> pdf + html)"
 	@echo "  clean      # remove build/"
 
 $(HEX) $(PKG): $(SRC) prog/assemble.py
@@ -56,6 +58,11 @@ load: build program
 
 test: build
 	@sh prog/test.sh
+
+docs:
+	mkdir -p doc/pdf doc/html
+	pandoc doc/md/index.md -o doc/pdf/index.pdf --pdf-engine=pdflatex -V geometry:margin=2.2cm -V fontsize=10pt
+	pandoc doc/md/index.md -o doc/html/index.html -s --toc
 
 clean:
 	rm -rf build
