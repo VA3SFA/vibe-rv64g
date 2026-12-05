@@ -13,7 +13,7 @@ Board programming = volatile JTAG load (`prog/program.tcl`).
 | Item | State |
 |---|---|
 | Phases 0–6 (build, LED flash, sim, board) | ✅ shipped & committed (`14ae8a6`) |
-| Phase 7 — DDR3L controller | 🔴 plan-only, NOT started (needs JEDEC geometry/timing from datasheet) |
+| Phase 7 — DDR3L controller | 🟡 plan-only; geometry/timing CONFIRMED 2026-12-05 (Micron datasheet: 16 Meg x 16 x 8 banks; A[13:0] rows / BA[2:0] banks / A[9:0] cols; tRCD/tRP/CL 13.75 ns, -125 grade; 667 MT/s @ 333.3 MHz I/O clock). No RTL written |
 | Phase 8 — doc/ package (md + pdf + html) | ✅ written (`doc/md/index.md` → `doc/pdf/index.pdf` + `doc/html/index.html`) |
 | Phase 9 — Ethernet MAC | 🟡 RTL + sim + build green; firmware programmed; UART verified "Phase 9 (Ethernet)" + "LINK DOWN (no peer)" (expected — no cabled peer). Temp unicast MAC `72:B8:04:2D:C6:CC`. **Link not board-verified** |
 | Phase 10/11 — multi-core / SPI display | 🔴 plan-only (study) |
@@ -24,7 +24,8 @@ Board programming = volatile JTAG load (`prog/program.tcl`).
 - [x] **Phase 9 commit** — RTL + wiring + plan files committed (this session).
 - [x] **Phase 9 firmware**: LED-display firmware now prints "Phase 9 (Ethernet)", enables the MAC (CONTROL=0x0E), polls STATUS bit0 (CRS) for 1000 iterations, prints "LINK UP" or "LINK DOWN (no peer)", then enters the phase-9 display loop (LED0+LED3, 0x09). Board-programmed: UART reads back "Phase 9 (Ethernet)\nLINK DOWN (no peer)\n" as expected with no peer attached. **Still not done**: a cabled peer + link check, and a real ARP/DHCP test (needs a firmware frame builder + peer).
 - [x] **Phase 12** (RTL + build green + board verified): `src/peripherals/fabric_jtag.vhdl` (BSCANE2 USER1 chain, shift gated on SEL & SHIFT) written, wired into top.vhdl, build green, board programmed — **USER1 chain verified: echo test passes for 5 patterns** (push 0xA5A5A5A5/0x00000001/0xDEADBEEF/0xFFFFFFFF/0x01234567, present zeros, read the pattern back). IDCODE path verified (0x13631093). Pmod JB coexist (kept) — remove only on explicit user instruction. Root cause of the earlier 0x00000000 result: the shift was unconditional on DRCK (a level), so the chain corrupted itself during CAPTURE/rest/IR-update transitions.
-- [ ] **Phase 7 DDR3L**: confirm exact JEDEC geometry/timing from the datasheet before any RTL — then implement, verify, board-test.
+- [x] **Phase 7 geometry/timing confirmed** (2026-12-05, Micron datasheet Rev. I 10/12): 128 Meg x 16 = 16 Meg x 16 x 8 banks; Row=A[13:0] (16K), Bank=BA[2:0] (8), Col=A[9:0] (1K); refresh 8K; -125 grade: target tRCD/tRP/CL 11-11-11, tRCD/tRP/CL 13.75 ns each; board target 667 MT/s @ 333.3 MHz I/O clock (6000 ps input clock, 1.35 V). Multi-core discipline deferred (per-hart window + shared boot image).
+- [ ] **Phase 7 RTL** — NOT started; requires the multi-core-aware window design + full PHY (DQS/DM/ODT/refresh/modes) before implementation. Plan-only.
 - [x] **Phase 8**: doc/ package — `doc/md/index.md` (md), rendered to `doc/pdf/index.pdf` (pdflatex) and `doc/html/index.html` (pandoc). Reproducible via `make docs`.
 
 ## Rules (unchanged)
@@ -37,7 +38,7 @@ Board programming = volatile JTAG load (`prog/program.tcl`).
 
 ## Stray files (untracked — do NOT commit; flagged)
 
-- `re` (~11.8 MB PostScript): accidental artifact — flagged to user.
+- (`re` PostScript artifact: removed in this session.)
 - `contrib/ug470_7Series_Config.pdf`: UG470 reference (committed on request).
 
 ## Board reference

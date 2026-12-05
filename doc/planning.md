@@ -230,8 +230,8 @@ progress tracking, commit major changes, test RTL on the board).
       1.35 V DDR3L, 667 MT/s (3000 ps max period), input clock 166.667 MHz
       (6000 ps); data mask enabled; ODT; 50-ohm controlled single-ended traces
       with 50-ohm internal terminations.
-    - Bank 34, INTERNAL_VREF 0.675 V; SSTL135 (DQ/DQS/CLK: DIFF_SSTL135 /
-      SSTL135), SLEW=FAST; DQ/DQS IN_TERM=UNTUNED_SPLIT_40.
+    - HR (High Range) bank, 1.35 V, INTERNAL_VREF 0.675 V; SSTL135 (DQ/DQS/CLK:
+      DIFF_SSTL135 / SSTL135), SLEW=FAST; DQ/DQS IN_TERM=UNTUNED_SPLIT_40.
     - Pins:
       A[13:0] R2 M6 N4 T1 N6 R7 V6 U7 R8 V7 R6 U6 T6 T8
       BA[2:0] R1 P4 P2
@@ -241,6 +241,30 @@ progress tracking, commit major changes, test RTL on the board).
       DQS_P[1:0] N2 U2  /  DQS_N[1:0] N1 V2
       CLK_P/CLK_N U9/V9  /  CKE N5  /  ODT R5
       CS_N U8  /  RAS_N P3  /  CAS_N M4  /  WE_N P5  /  RESET_N K6
+
+  - **JEDEC geometry + timing — CONFIRMED 2026-12-05** (Micron datasheet
+    "2Gb: x4, x8, x16 DDR3L SDRAM", Rev. I 10/12, for MT41K128M16JT — the
+    MT41K128M16JT-125 board part). The Digilent reference manual's Table 2
+    (MIG settings) confirms the same part + clock; the geometry/timing below
+    comes from the Micron datasheet itself:
+    - Configuration: **128 Meg x 16** = 16 Meg x 16 x 8 banks (single rank,
+      16-bit bus, 256 MB).
+    - Refresh count: 8K.
+    - Row address: 16K — A[13:0].
+    - Bank address: 8 — BA[2:0].
+    - Column address: 1K — A[9:0].
+    - Part speed grade -125 (datasheet Table 1): DDR3L-1600 class —
+      target tRCD/tRP/CL = 11-11-11, tRCD 13.75 ns, tRP 13.75 ns, CL 13.75 ns
+      (backward-compatible to 1066 at CL=7 and 1333 at CL=9).
+    - Board operating point (reference manual Table 2): 1.35 V, data mask
+      enabled, ODT, internal VREF, 50 Ω internal terminations (SLEW=FAST,
+      DIFF_SSTL135 for DQ/DQS/CLK); recommended input clock 6000 ps
+      (166.667 MHz); max. I/O clock period 3000 ps (333.3 MHz) → 667 MT/s.
+  - Multi-core discipline (confirmed intent, from the user): the DDR3L window
+    is sized with a future second hart in mind — the plan defers to a
+    per-hart address window + a single shared BRAM boot image, and a clear
+    shared-memory rule (arbitration in front of the single system bus, or
+    per-hart regions) before any RTL is written.
   - Cache decision (confirmed 2026-12-03): do NOT build a cache for the
     BRAM-only fabric. The on-BRAM path is zero-miss, single-cycle access; a
     tag/index layer in front of it buys nothing and adds logic + latency.
@@ -249,9 +273,10 @@ progress tracking, commit major changes, test RTL on the board).
     as the cache/buffer hiding DDR3L read latency.
   - Deferred: timing closure at the target clock, read-latency tuning, and a
     board-level smoke test (write/read pattern check, not a full OS).
-- [ ] Confirm the exact geometry + timing from the JEDEC datasheet (bank/col
+- [x] Confirm the exact geometry + timing from the JEDEC datasheet (bank/col
       addressing, CAS/RAS timing) before any RTL is written — no pins or
-      timings are guessed.
+      timings are guessed. (Confirmed 2026-12-05: geometry above; -125 speed-grade
+      tRCD/tRP/CL = 13.75 ns each; board target 667 MT/s at 333.3 MHz I/O clock.)
 
 ### Phase 8: Documentation package (2026-12-05 — WRITTEN, rendered, committed)
 - [x] Create `doc/` directory with three subdirectories:
