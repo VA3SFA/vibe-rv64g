@@ -17,6 +17,7 @@ Board programming = volatile JTAG load (`prog/program.tcl`).
 | Phase 8 — doc/ package (md + pdf + html) | ✅ written (`doc/md/index.md` → `doc/pdf/index.pdf` + `doc/html/index.html`) |
 | Phase 9 — Ethernet MAC | 🟡 RTL + sim + build green; firmware programmed; UART verified "Phase 9 (Ethernet)" + "LINK DOWN (no peer)" (expected — no cabled peer). Temp unicast MAC `72:B8:04:2D:C6:CC`. **Link not board-verified** |
 | Phase 10/11 — multi-core / SPI display | 🔴 plan-only (study) |
+| Core extension honesty | Core implements RV64I + M + Zicsr + Zifencei + traps + timer + CSRs; A (LR/SC/AMO) decoded but NOT executed; F/D/C/S/U/PMP deferred |
 | Phase 12 — hardware JTAG chain (Option A) | ✅ RTL + build + board verified (echo test passes: 0xA5A5A5A5, 0x00000001, 0xDEADBEEF, 0xFFFFFFFF, 0x01234567) |
 
 ## Remaining work

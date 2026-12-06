@@ -75,7 +75,8 @@ progress tracking, commit major changes, test RTL on the board).
 └── src/
     ├── core/
     │   ├── rv64g_cpu.vhdl          (multi-cycle FSM CPU core)
-    │   ├── instruction_decoder.vhdl (full RV64I + M + A + Zicsr decode)
+    │   ├── instruction_decoder.vhdl (full RV64I + M + Zicsr decode; AMO fields
+    │   │   emitted but the CPU never consumes them - A extension NOT executed)
     │   ├── alu.vhdl                (64-bit ADD/SUB/logic/shift/SLT/SLTU + branch flags)
     │   ├── mul_div.vhdl            (M extension: 64-cycle mul + restoring division)
     │   ├── csr.vhdl                (M-mode CSRs, traps, mret, machine timer IRQs)
@@ -133,7 +134,7 @@ progress tracking, commit major changes, test RTL on the board).
 - Multi-cycle FSM core (fetch → decode → execute → memory → writeback): simplest way
   to be *correct*; performance is irrelevant for this test.
 - Register file 64-bit; all data paths 64-bit (RV64, not RV32).
-- Implemented now: **RV64I, M (mul/div), A (LR/SC/AMO), Zicsr, Zifencei** + machine-mode
+- Implemented now: **RV64I, M (mul/div/rem), Zicsr, Zifencei** + machine-mode
   CSRs/traps (mstatus/misa/mie/mip/mtvec/mtval/mepc/mcause/mscratch/mhartid,
   mcycle/minstret), machine timer + software interrupts (mtime/mtimecmp/msip via CLINT
   MMIO region), ECALL/EBREAK/WFI/MRET, misalignment traps.
@@ -162,11 +163,12 @@ progress tracking, commit major changes, test RTL on the board).
 - [x] `alu.vhdl` (64-bit ADD/SUB/AND/OR/XOR/SLL/SRL/SRA/SLT/SLTU + branch compare flags)
 - [x] `mul_div.vhdl` (64-cycle shift-add multiply + restoring division; MUL/MULH/MULHSU/
       MULHU/DIV/DIVU/REM/REMU with spec edge cases)
-- [x] `instruction_decoder.vhdl` (full RV64I + M + A + Zicsr decode, immediates per
-      spec, illegal-instruction detection)
+- [x] `instruction_decoder.vhdl` (full RV64I + M + Zicsr decode, immediates per
+      spec, illegal-instruction detection; A (LR/SC/AMO) decoded but NOT executed)
 - [x] `csr.vhdl` (M-mode CSRs, Zicsr ops, trap entry/exit, machine timer IRQs)
 - [x] `memory_interface.vhdl` (load/store byte enables, sign/zero extension, alignment
-      traps, AMO + LR/SC reservation)
+      traps; NOTE: LR/SC/AMO paths are wired but unused - the CPU never consumes
+      AMO/LR/SC, so the A extension is NOT implemented)
 - [x] `rv64g_cpu.vhdl` (multi-cycle FSM core tying it together)
 
 ### Phase 3: Fabric, memory, peripherals, top
@@ -175,7 +177,9 @@ progress tracking, commit major changes, test RTL on the board).
 - [x] `uart_controller.vhdl` (TX/RX 115200-8N1, MMIO)
 - [x] `gpio_controller.vhdl` (LEDs/RGB/switches/buttons MMIO)
 - [x] `jtag_controller.vhdl` (soft TAP on Pmod JB, DR peek/poke bridge)
-- [x] `usb_host_controller.vhdl` (FS USB host PHY/packet engine on Pmod JD)
+- [x] `usb_host_controller.vhdl` (**scaffolding only** — FS USB host PHY skeleton,
+      MMIO/control path; NOT a real host; DP/DM driven at idle level; NO device
+      enumeration; full enumeration is Phase 6 deferred)
 - [x] `xadc_controller.vhdl` (XADC primitive via DRP + FIFO buffer)
 - [x] `top.vhdl` (full integration)
 
@@ -201,7 +205,8 @@ progress tracking, commit major changes, test RTL on the board).
       current program; controller remains implemented + unit-tested — needs an
       XADC printout program change to verify on the board)
 - [ ] USB host controller status path verified (needs external wiring for a real
-      device test; controller-level status path implemented + unit-tested)
+      device test; controller-level status path implemented + unit-tested;
+      NO enumeration of any device)
 - [ ] JTAG TAP DR peek/poke verified (needs Pmod JB wiring + a host TAP driver)
 - [x] Results recorded in this file (board-visual pass: switches done; timer blink,
       XADC, USB, JTAG honestly pending)

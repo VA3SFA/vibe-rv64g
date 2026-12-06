@@ -61,10 +61,12 @@ scratch -- no vendor IP, no downloaded cores.
 - Multi-cycle FSM pipeline (fetch -> decode -> execute -> memory -> writeback) --
   chosen for correctness over performance.
 - 64-bit register file; all data paths 64-bit (RV64, not RV32).
-- Extension coverage (now implemented): **RV64I** (base), **M** (mul/div),
-  **A** (LR/SC/AMO), **Zicsr** (machine CSRs), **Zifencei**, plus machine-mode
+- Extension coverage (now implemented): **RV64I** (base), **M** (mul/div/rem),
+  **Zicsr** (machine CSRs), **Zifencei**, plus machine-mode
   traps (ECALL/EBREAK/WFI/MRET), machine timer (`mtime`/`mtimecmp`), software
   interrupts (`msip` via CLINT MMIO), `mcycle`/`minstret`, misalignment traps.
+  Note: the decoder emits A-extension (LR/SC/AMO) fields but the CPU never
+  consumes them - the A extension is NOT implemented.
 - Deferred (see Section 6): F/D floating point (full RV64G conformance), C compressed,
   S/U privilege modes, PMP. Not part of the current build.
 

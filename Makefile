@@ -23,13 +23,13 @@ ROOT := $(CURDIR)
 PYTHON ?= python3
 VIVADO_SETTINGS ?= /opt/Xilinx/Vivado/2021.1/settings64.sh
 FUSESOC ?= .venv/bin/fusesoc
-SRC := prog/led_flash.s
-HEX := prog/led_flash.hex
+SRC ?= prog/led_flash.s
+HEX := $(SRC:.s=.hex)
 PKG := src/fabric/program_pkg.vhdl
 BIT := build/riscv_core_0/arty_a7-vivado/riscv_core_0.runs/impl_1/top.bit
 TCL := prog/program.tcl
 
-.PHONY: help assemble build program load test docs clean
+.PHONY: help assemble build program load test verify docs clean
 
 help:
 	@echo "Targets:"
@@ -57,7 +57,10 @@ program:
 load: build program
 
 test: build
-	@sh prog/test.sh
+	@bash prog/test.sh
+
+verify: build
+	@bash prog/verify.sh
 
 docs:
 	mkdir -p doc/pdf doc/html

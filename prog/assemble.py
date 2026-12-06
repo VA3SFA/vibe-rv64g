@@ -129,12 +129,20 @@ class Asm:
                 self.raw.append({"kind": "ascii", "text": self._unescape(m.group(1)), "line": lineno})
                 continue
             if line.startswith(".byte"):
-                parts = line.split()[1:]
-                self.raw.append({"kind": "byte", "values": [int(p, 0) for p in parts], "line": lineno})
+                parts = re.split(r"[\s,]+", line.split(None, 1)[1])
+                self.raw.append({"kind": "byte", "values": [int(p, 0) for p in parts if p], "line": lineno})
                 continue
             if line.startswith(".word"):
+                parts = re.split(r"[\s,]+", line.split(None, 1)[1])
+                self.raw.append({"kind": "word", "values": [int(p, 0) for p in parts if p], "line": lineno})
+                continue
+            if line.startswith(".dword"):
+                parts = re.split(r"[\s,]+", line.split(None, 1)[1])
+                self.raw.append({"kind": "dword", "values": [int(p, 0) for p in parts if p], "line": lineno})
+                continue
+            if line.startswith(".inst"):
                 parts = line.split()[1:]
-                self.raw.append({"kind": "word", "values": [int(p, 0) for p in parts], "line": lineno})
+                self.raw.append({"kind": "raw", "word": int(parts[0], 0), "line": lineno})
                 continue
             m = re.match(r"^([A-Za-z0-9_.]+)\s*(.*)$", line)
             if not m:
@@ -185,6 +193,14 @@ class Asm:
                 data = b"".join((v & 0xffffffff).to_bytes(4, "little") for v in rec["values"])
                 self.data.append((addr, data))
                 addr += len(data)
+            elif k == "dword":
+                # pack 64-bit words little-endian
+                data = b"".join((v & 0xffffffffffffffff).to_bytes(8, "little") for v in rec["values"])
+                self.data.append((addr, data))
+                addr += len(data)
+            elif k == "raw":
+                rec["addr"] = addr
+                addr += 4
             elif k == "inst":
                 op = rec["op"].lower()
                 if op == "mov":
@@ -200,7 +216,7 @@ class Asm:
                 raise AsmError(f"unknown record kind: {rec}")
         self.total = addr
         # store instruction list
-        self.instructions = [rec for rec in self.raw if rec["kind"] == "inst"]
+        self.instructions = [rec for rec in self.raw if rec["kind"] in ("inst", "raw")]
 
     # ---------- pass 3: encode ----------
     def _imm_value(self, token):
@@ -250,6 +266,8 @@ class Asm:
         raise AsmError(f"bad CSR: {token!r}")
 
     def encode(self, rec):
+        if rec["kind"] == "raw":
+            return [rec["word"] & 0xffffffff]
         op = rec["op"].lower()
         parts = [p.strip() for p in rec["rest"].split(",")]
         pc = rec["addr"]
@@ -345,6 +363,12 @@ class Asm:
             imm = self._imm_value(parts[2])
             assert 0 <= imm <= 0x1f, f"csrrsi immediate out of range: {imm}"
             return [enc_csr(reg(parts[0]), imm, self._csr_value(parts[1]), 0x06)]
+        if op == "csrrc":
+            return [enc_csr(reg(parts[0]), reg(parts[2]), self._csr_value(parts[1]), 0x03)]
+        if op == "csrrci":
+            imm = self._imm_value(parts[2])
+            assert 0 <= imm <= 0x1f, f"csrrci immediate out of range: {imm}"
+            return [enc_csr(reg(parts[0]), imm, self._csr_value(parts[1]), 0x07)]
         if op == "csrrwi":
             imm = self._imm_value(parts[2])
             assert 0 <= imm <= 0x1f, f"csrrwi immediate out of range: {imm}"
@@ -386,7 +410,7 @@ class Asm:
                 f.write("%08x\n" % (w & 0xffffffff))
         return words
 
-    def write_vhdl(self, path):
+    def write_vhdl(self, path, src_name="prog/test_program.hex"):
         byte_img = bytearray(32 * 1024)
         for addr, w in self.emitted:
             byte_img[addr:addr + 4] = w.to_bytes(4, "little")
@@ -398,7 +422,7 @@ class Asm:
             byte_img[addr:addr + len(data)] = data
         cells = [int.from_bytes(byte_img[i * 8:(i + 1) * 8], "little") for i in range(4096)]
         lines = [
-            "-- program_pkg.vhdl - generated from prog/test_program.hex by prog/assemble.py",
+            f"-- program_pkg.vhdl - generated from {src_name} by prog/assemble.py",
             "-- Do not edit by hand.",
             "library ieee;",
             "use ieee.std_logic_1164.all;",
@@ -431,7 +455,7 @@ def main():
     asm.parse(text)
     asm.assemble()
     asm.write_hex(hex_path)
-    asm.write_vhdl(vhdl_path)
+    asm.write_vhdl(vhdl_path, src_path)
     n_inst = len(asm.emitted)
     print(f"assembled {n_inst} instructions ({len(asm.data)} data segments); wrote {hex_path} and {vhdl_path}")
 

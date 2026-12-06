@@ -50,13 +50,13 @@ begin
             when "0111" => res := unsigned(shift_right(a_s, to_integer(shift_amt))); -- SRA
             when "1000" =>                                            -- SLT
                 if a_s < b_s then
-                    res := (others => '1');
+                    res := to_unsigned(1, 64);
                 else
                     res := (others => '0');
                 end if;
             when "1001" =>                                            -- SLTU
                 if a_u < b_u then
-                    res := (others => '1');
+                    res := to_unsigned(1, 64);
                 else
                     res := (others => '0');
                 end if;
