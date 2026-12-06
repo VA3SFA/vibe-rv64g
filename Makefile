@@ -24,6 +24,9 @@ PYTHON ?= python3
 VIVADO_SETTINGS ?= /opt/Xilinx/Vivado/2021.1/settings64.sh
 FUSESOC ?= .venv/bin/fusesoc
 SRC ?= prog/led_flash.s
+# Phase 6 verification uses its own firmware by default (verify.sh greps
+# for the BIST greeting/summary). Override with VERIFY_SRC= for a different image.
+VERIFY_SRC ?= prog/verify_phase6.s
 HEX := $(SRC:.s=.hex)
 PKG := src/fabric/program_pkg.vhdl
 BIT := build/riscv_core_0/arty_a7-vivado/riscv_core_0.runs/impl_1/top.bit
@@ -38,6 +41,7 @@ help:
 	@echo "  program    # program the board over USB-JTAG (existing bitstream, volatile load)"
 	@echo "  load       # build + program the board (volatile load)"
 	@echo "  test       # build + program + verify the UART greeting (Phase-code)"
+	@echo "  verify     # build + program + check the BIST summary (VERIFY_SRC= override)"
 	@echo "  docs       # render the documentation package (md -> pdf + html)"
 	@echo "  clean      # remove build/"
 
@@ -59,7 +63,8 @@ load: build program
 test: build
 	@bash prog/test.sh
 
-verify: build
+verify:
+	$(MAKE) build SRC=$(VERIFY_SRC)
 	@bash prog/verify.sh
 
 docs:
