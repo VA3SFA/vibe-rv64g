@@ -23,6 +23,7 @@ scratch -- no vendor IP, no downloaded cores.
 | Phase 7 -- DDR3L controller | [NOT STARTED] Plan-only, not started (needs JEDEC geometry/timing confirmation) |
 | Phase 10 -- multi-core | [NOT STARTED] Plan-only |
 | Phase 11 -- SPI display | [NOT STARTED] Plan-only |
+| Phase 6 -- on-board instruction BIST | [DONE] Verified 2026-12-06: `prog/verify_phase6.s` (755 instrs), 83 PASS / 0 FAIL over UART, `make verify` exits 0 (RV64I + M + Zicsr + traps) |
 | Phase 6 deferred items | [NOT STARTED] F/D floating point, C, S/U privilege, PMP, full USB enumeration |
 
 ---
@@ -204,7 +205,8 @@ programming (~40 s), so start the UART reader first.
 | **USB host stub** | FS PHY + packet engine scaffolding only; no USB receptacle on the board -- bus-powered devices need external VBUS; USB enumeration is not implemented |
 | **Phase 12 scope** | The fabric USER1 chain is verified as a 32-bit shift register over the wire; it is **not** validated for BRAM loading and has no BRAM/memory access contract yet |
 | **Phase 10 / 11** | Multi-core and SPI display are plan-only |
-| **Phase 6 trap coverage** | ECALL/EBREAK/WFI/MRET + misalignment traps work; full S/U privilege machinery is absent |
+| **Phase 6 trap coverage** | ECALL/EBREAK/WFI/MRET + misalignment traps work; **verified on-board 2026-12-06** (ecall/ebreak/illegal/AMO/misaligned load+store/MT timer all check mcause+mepc); full S/U privilege machinery is absent |
+| **Phase 6 BIST (2026-12-06)** | `prog/verify_phase6.s` + `prog/verify.sh`: all RV64I ALU/branches/loads/stores, M mul/div/rem (+ overflow/zero/neg), Zicsr (mscratch/misa/mhartid/mtime), 8 trap classes; **83 PASS / 0 FAIL** board-verified; `make verify` exits 0. Fixes in this pass: ALU SLT/SLTU mask→1; AMO trap test encoding corrected to LR.W (opcode 0x2F) |
 | **Benign power report** | `report_power` notes a high-fanout reset-net warning (informational; the design is otherwise clean) |
 
 ---

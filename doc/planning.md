@@ -372,6 +372,56 @@ progress tracking, commit major changes, test RTL on the board).
   - Deferred: actual panel bring-up; no board wiring exists yet.
 - [ ] Confirm the display target (mono vs color) and protocol before RTL.
 
+### Phase 6: On-board instruction-set BIST (2026-12-06 — WRITTEN, board-verified: 83 PASS / 0 FAIL)
+- [x] `prog/verify_phase6.s` — zero-config, self-checking BIST that runs on the
+  FPGA with the factory BRAM image and reports PASS/FAIL over UART to a host
+  reader (`prog/uart_check.py` + `prog/verify.sh`).
+  - 755 instructions (755 words + data slots); code starts at 0x0000, data at
+    0x4000+, strings at 0x4100+ (~90 `.asciz` labels).
+  - Coverage: RV64I ALU ops (add/sub/sll/srl/sra/slt/sltu/and/or/xor) + imm
+    forms (addi/slli/srli/srai/slti/sltiu/xori/ori/andi), lui/auipc, jal/jalr,
+    all 6 branches (beq/bne/blt/bge/bltu/bgeu), loads (ld/lw/lwu/lh/lhu/lb/lbu)
+    + stores (sb/sh/sw/sd), M mul/mulh/mulh(neg)/mulhu/mulhsu/div/divu/rem/remu
+    + overflow/div-by-zero/div-neg, Zicsr (mhartid, misa, mscratch w+r, csrrw/
+    csrrc/csrrsi/csrrwi/csrrci old+new), traps (ecall, ebreak, illegal, AMO,
+    misaligned load, misaligned store, MT timer) — each trap test checks both
+    mcause and mepc from the saved save-area.
+  - Helpers: `lbl_puts` (C-string via x10=ptr, preserves ra via x15),
+    `lbl_hex` (16-hex-digit print of x10 value), `lbl_check(exp, act, name)`
+    (prints PASS/FAIL; increments x30/x31; preserves ra via x26),
+    `lbl_trap_entry` (csrr mcause/mepc → save area at 0x4040+, mepc+=4,
+    clear MTIE, mret).
+  - Register contract: ra=x1; x10=expected; x11=actual; x12=name ptr; x16=GPIO;
+    x18=UART base; x19=data base (0x4000); x22=trap save-area ptr; x30/x31=
+    pass/fail counters.
+  - `_start` sets mtvec = lbl_trap_entry, LED 0x06 banner, then runs the suite;
+    ends with `PASSES: 0x<n> FAILURES: 0x<n>` + "BIST COMPLETE".
+  - Data-slot addresses 0x4000-0x4078 (ld/mul/mulh/div expected values),
+    0x40C0 (0x8000000000000000 INT_MIN), 0x40d0 (0x123456), 0x40d8 (1000000),
+    0x40e0 (142857), 0x40e8 (0x0000000080000000 slli expected), 0x4040/0x4048/0x4050
+    (mcause/mepc save + timer expected mcause).
+- [x] Bugs found & fixed in this pass (board-verified on the fixed image):
+  - `src/core/alu.vhdl`: SLT/SLTU returned all-ones mask instead of 1 —
+    now `to_unsigned(1, 64)`. Real RTL bug.
+  - Test expectation bugs (caught by the first run): `slli` expected a
+    sign-extended `lui 0x80000` value (should be `0x0000000080000000` via data
+    slot); `auipc` expected masked PC instead of raw label address; `mulh`
+    expected 1 for mulh(INT_MIN, 2) (should be -1); `csrrwi(new)`/`csrrci(old)`
+    expected 33 instead of 5; `csrrci(new)` expected 32 instead of 4.
+  - AMO trap test used `.inst 0x00000017`, which is AUIPC (opcode 0x17) —
+    never trapped; now `.inst 0x0000102f` (opcode 0x2F, LR.W); mcause/mepc
+    read back from the save area.
+- [x] `prog/verify.sh` + Makefile `verify` target (`SRC ?= prog/led_flash.s`):
+  assemble → start UART reader (xpoll 300 s for "BIST COMPLETE") → JTAG-program
+  the board with the freshly built bitstream → grep the capture for
+  `FAILURES: 0x0000000000000000` and exit 0/1.
+- [x] Assembler extensions: `.dword` (64-bit LE data), comma-tolerant
+  `.byte`/`.word`, `.inst` (raw 32-bit), `csrrc`/`csrrci` helpers, header now
+  names the actual source file.
+- [x] Build + board-verified 2026-12-06 (`make verify SRC=prog/verify_phase6.s`,
+  Vivado 2021.1, `xc7a100tcsg324-1`): **83 PASS / 0 FAIL**, `BIST COMPLETE`,
+  `make verify: PASSED — zero failures`. LED 0x06 banner.
+
 ### Phase 12: Soft TAP chained to the hardware JTAG (RTL written + build green; board smoke: IDCODE OK, USER1 chain VERIFIED)
 - [ ] **Option A confirmed by the user**: standard boundary-scan chain via the BSCANE2
       primitive. Pmod JB coexist-vs-replace: NOT explicitly decided by the user; the
@@ -440,6 +490,14 @@ progress tracking, commit major changes, test RTL on the board).
   Board verification (2026-12-05): OpenOCD + the board — **`irscan USER1` (0x02) succeeds; the echo test passes**: after pushing a known pattern, a subsequent `drscan` of zeros reads the pattern back: 0xA5A5A5A5 -> echo 0xA5A5A5A5; 0x00000001 -> 0x00000001; 0xDEADBEEF -> 0xDEADBEEF; 0xFFFFFFFF -> 0xFFFFFFFF; 0x01234567 -> 0x01234567. IDCODE via `drscan` returns the device 0x13631093. UART greeting `Phase 12 (JTAG)` verified on the reprogrammed board (boot at end of programming). **The USER1 fabric chain is VERIFIED on the wire.** Root cause of the earlier 0x00000000 result: the shift was unconditional on DRCK — DRCK is a level (it pulses with TCK during SHIFT/CAPTURE and stays HIGH in rest states), so the chain shifted during CAPTURE/rest/IR-update transitions and corrupted the chain. Gating the shift on `SEL & SHIFT` (i.e. only during the SHIFT state) fixed it.
 
 ## Progress Log
+
+- **2026-12-06**: Phase 6 — on-board instruction-set BIST verified.
+  `prog/verify_phase6.s` (755 instrs) + `prog/verify.sh` + Makefile `verify`
+  target; ALU SLT/SLTU bug fix; AMO test encoding fixed (LR.W opcode 0x2F);
+  all test-expectation bugs fixed; 8 test-expectation values corrected.
+  Build green (impl_1 finished; 0 errors; bitstream written); board programmed;
+  UART read-back: **PASSES 0x53 (83) / FAILURES 0x0**, `BIST COMPLETE` —
+  `make verify` exits 0. Committed (`3dd57d4`).
 
 - **2026-12-05**: Phase 9 firmware board-verified + Phase 8 doc package written.
   `prog/led_flash.s` rewritten (Phase 9 = 0x09 LED0+LED3) to print "Phase 9 (Ethernet)",

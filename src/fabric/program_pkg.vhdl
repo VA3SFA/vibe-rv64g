@@ -1,4 +1,4 @@
--- program_pkg.vhdl - generated from prog/test_program.hex by prog/assemble.py
+-- program_pkg.vhdl - generated from prog/led_flash.s by prog/assemble.py
 -- Do not edit by hand.
 library ieee;
 use ieee.std_logic_1164.all;
