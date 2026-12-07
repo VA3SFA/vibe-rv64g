@@ -43,7 +43,11 @@ def imm12_s(v):
 
 def enc_i_imm(rd, f3, rs1, imm, f7=0x00):
     if f3 == 0x01 or f3 == 0x05:
-        return (f7 << 25) | (rs1 << 15) | (f3 << 12) | ((imm & 0x1f) << 20) | (rd << 7) | 0x13
+        # RV64: shift amount is 6 bits (0..63), matching the RTL decoder
+        # (instruction(25 downto 20)) and the ALU (src_b(5 downto 0)).
+        assert 0 <= imm < 64, f"shift amount out of range for RV64: {imm}"
+        return (f7 << 25) | (rs1 << 15) | (f3 << 12) | ((imm & 0x3f) << 20) | (rd << 7) | 0x13
+    assert -0x800 <= imm < 0x800, f"imm12 out of range: {imm}"
     return (f7 << 25) | (rs1 << 15) | (f3 << 12) | ((imm & 0xfff) << 20) | (rd << 7) | 0x13
 
 
