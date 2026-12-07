@@ -344,7 +344,12 @@ progress tracking, commit major changes, test RTL on the board).
   - Deferred: TCP/IP stack, multicast/VLAN, jumbo frames, CRC in hardware,
     timing closure at 50 MHz, Wishbone B4 slave interface (see deviation above).
 
-### Phase 10: Multiple RISC-V cores (plan only — NOT started)
+### Phase 10: Multiple RISC-V cores (engineering report WRITTEN 2026-12-06 — RTL gated on acceptance)
+- [x] **Engineering report written**: `doc/phase10_multicore_report.md` — hybrid
+      arbitration (per-hart BRAM windows + shared-peripheral arbiter), per-hart
+      CLINT/interrupts + `hartid` generic, shared-memory discipline, the
+      A-extension (LR/SC/AMO) prerequisite, effort (~3–4 wk) / risk analysis, and
+      the Phase 7 DDR3L window/sharing constraints. RTL is gated on acceptance.
 - [ ] Instantiate 2+ Harts of the RV64G core in `top.vhdl` ("see what it takes").
   - What it takes:
     - bus arbitration in front of the single system bus (or per-hart address

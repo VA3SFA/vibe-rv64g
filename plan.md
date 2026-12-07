@@ -17,7 +17,8 @@ Board programming = volatile JTAG load (`prog/program.tcl`).
 | Phase 7 — DDR3L controller | 🟡 plan-only; geometry/timing CONFIRMED 2026-12-05 (Micron datasheet: 16 Meg x 16 x 8 banks; A[13:0] rows / BA[2:0] banks / A[9:0] cols; tRCD/tRP/CL 13.75 ns, -125 grade; 667 MT/s @ 333.3 MHz I/O clock). No RTL written |
 | Phase 8 — doc/ package (md + pdf + html) | ✅ written (`doc/md/index.md` → `doc/pdf/index.pdf` + `doc/html/index.html`) |
 | Phase 9 — Ethernet MAC | 🟡 RTL + sim + build green; firmware programmed; UART verified "Phase 9 (Ethernet)" + "LINK DOWN (no peer)" (expected — no cabled peer). Temp unicast MAC `72:B8:04:2D:C6:CC`. **Link not board-verified**; link poll too short (~1000 iters ≈ 40 µs vs ~1 s autoneg); needs time-based poll + ARP + DHCP + ping |
-| Phase 10/11 — multi-core / SPI display | 🔴 plan-only (study) |
+| Phase 10 — multi-core | 🟡 **engineering report written** 2026-12-06 (`doc/phase10_multicore_report.md`): hybrid per-hart BRAM windows + shared-peripheral arbiter; ~3–4 wk; A-extension (LR/SC/AMO) is a prerequisite; RTL gated on report acceptance. Also fixes Phase 7's window/sharing discipline |
+| Phase 11 — SPI display | 🔴 plan-only (study); confirm display target + protocol before RTL |
 | Core extension honesty | Core implements RV64I + M + Zicsr + Zifencei + traps + timer + CSRs; A (LR/SC/AMO) decoded but NOT executed; F/D/C/S/U/PMP deferred |
 | Phase 12 — hardware JTAG chain (Option A) | ✅ RTL + build + board verified (echo test passes: 0xA5A5A5A5, 0x00000001, 0xDEADBEEF, 0xFFFFFFFF, 0x01234567) |
 
@@ -30,6 +31,7 @@ Board programming = volatile JTAG load (`prog/program.tcl`).
 - [x] **Phase 7 geometry/timing confirmed** (2026-12-05, Micron datasheet Rev. I 10/12): 128 Meg x 16 = 16 Meg x 16 x 8 banks; Row=A[13:0] (16K), Bank=BA[2:0] (8), Col=A[9:0] (1K); refresh 8K; -125 grade: target tRCD/tRP/CL 11-11-11, tRCD/tRP/CL 13.75 ns each; board target 667 MT/s @ 333.3 MHz I/O clock (6000 ps input clock, 1.35 V). Multi-core discipline deferred (per-hart window + shared boot image).
 - [ ] **Phase 7 RTL** — NOT started; requires the multi-core-aware window design + full PHY (DQS/DM/ODT/refresh/modes) before implementation. Plan-only.
 - [x] **Phase 8**: doc/ package — `doc/md/index.md` (md), rendered to `doc/pdf/index.pdf` (pdflatex) and `doc/html/index.html` (pandoc). Reproducible via `make docs`.
+- [x] **Phase 10 engineering report** (2026-12-06): `doc/phase10_multicore_report.md` — multi-core arbitration (hybrid: per-hart BRAM windows + shared-peripheral arbiter), per-hart CLINT/interrupts + `hartid`, shared-memory discipline, the A-extension (LR/SC/AMO) prerequisite, effort/risk, and the Phase 7 DDR3L window/sharing constraints. RTL gated on acceptance (Phase 10 rule); un-gates Phase 7.
 
 ## Rules (unchanged)
 
