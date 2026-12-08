@@ -8,7 +8,6 @@
 --   0x40003000-0x400031FF  JTAG    (jtag_controller.vhdl)
 --   0x40004000-0x400041FF  XADC    (xadc_controller.vhdl)
 --   0x40005000-0x400051FF  CLINT    (64-bit free-running mtime counter)
---   0x40009000-0x400091FF  DDR3L   (ddr3l_controller.vhdl)
 --
 -- The CPU is the only bus master (memory_interface asserts cpu_re/cpu_we).
 -- JTAG is NOT a separate master here: the JTAG controller is a CPU-driven
@@ -113,7 +112,6 @@ architecture rtl of system_bus is
     signal is_xadc : std_logic;
     signal is_clint: std_logic;
     signal is_eth  : std_logic;
-    signal is_ddr3l: std_logic;
 
     signal bram_rdata  : std_logic_vector(63 downto 0);
     signal bram_ready  : std_logic;
@@ -129,8 +127,13 @@ architecture rtl of system_bus is
     signal xadc_ready  : std_logic;
     signal eth_rdata   : std_logic_vector(63 downto 0);
     signal eth_ready   : std_logic;
-    signal ddr3l_rdata  : std_logic_vector(63 downto 0);
-    signal ddr3l_ready  : std_logic;
+
+    -- CLINT mtime counter
+    signal mtime_counter : unsigned(63 downto 0) := (others => '0');
+
+    -- CLINT MMIO read
+    signal clint_rdata : std_logic_vector(63 downto 0) := (others => '0');
+    signal clint_ready : std_logic := '0';
 
     -- gated peripheral requests (routed only to the decoded region)
     signal bram_re  : std_logic;
@@ -147,9 +150,19 @@ architecture rtl of system_bus is
     signal xadc_we  : std_logic;
     signal eth_re   : std_logic;
     signal eth_we   : std_logic;
-    signal ddr3l_re  : std_logic;
-    signal ddr3l_we  : std_logic;
 
+    -- Peripherals return values zero-extended at byte 0; shift them into the
+    -- (addr & 7) byte slot to match the aligned-cell bus contract that the
+    -- memory_interface extracts through (byte i of a cell = byte at addr&~7+i).
+    function shift_cell(v : std_logic_vector(63 downto 0); off : natural) return std_logic_vector is
+        variable val : unsigned(63 downto 0);
+    begin
+        val := shift_left(unsigned(v), 8 * off);
+        return std_logic_vector(val);
+    end function;
+
+    signal mmio_off : natural := 0;
+    -- connect mmio_off to the address offset (set in the concurrent section)
 begin
 
     mmio_off <= to_integer(unsigned(cpu_addr(2 downto 0)));
@@ -163,39 +176,17 @@ begin
     is_xadc  <= '1' when (unsigned(cpu_addr) >= x"40004000" and unsigned(cpu_addr) < x"40004200") else '0';
     is_clint <= '1' when (unsigned(cpu_addr) >= x"40005000" and unsigned(cpu_addr) < x"40005200") else '0';
     is_eth   <= '1' when (unsigned(cpu_addr) >= x"40006000" and unsigned(cpu_addr) < x"40007000") else '0';
-    is_ddr3l <= '1' when (unsigned(cpu_addr) >= x"40009000" and unsigned(cpu_addr) < x"40009200") else '0';
 
     -- ---------------------------------------------------------------
     -- CLINT mtime counter (free-running 64-bit)
     -- ---------------------------------------------------------------
     process(clk)
-        variable clint_val : std_logic_vector(63 downto 0);
     begin
         if rising_edge(clk) then
             if rst_n = '0' then
                 mtime_counter <= (others => '0');
-                clint_ready <= '0';
-                clint_rdata <= (others => '0');
             else
                 mtime_counter <= mtime_counter + 1;
-                clint_ready <= '0';
-                if is_clint = '1' and cpu_we = '1' then
-                    clint_ready <= '1';  -- writes silently ignored (read-only window)
-                elsif is_clint = '1' and cpu_re = '1' then
-                    clint_ready <= '1';
-                    case cpu_addr(7 downto 0) is
-                        when x"00" =>  -- MTIME_LO (low 32 bits, zero-extended)
-                            clint_val := (others => '0');
-                            clint_val(31 downto 0) := std_logic_vector(mtime_counter(31 downto 0));
-                            clint_rdata <= clint_val;
-                        when x"04" =>  -- MTIME_HI (high 32 bits, zero-extended)
-                            clint_val := (others => '0');
-                            clint_val(31 downto 0) := std_logic_vector(mtime_counter(63 downto 32));
-                            clint_rdata <= clint_val;
-                        when others =>
-                            clint_rdata <= (others => '0');
-                    end case;
-                end if;
             end if;
         end if;
     end process;
@@ -217,8 +208,6 @@ begin
     xadc_we  <= cpu_we  when is_xadc  = '1' else '0';
     eth_re   <= cpu_re  when is_eth   = '1' else '0';
     eth_we   <= cpu_we  when is_eth   = '1' else '0';
-    ddr3l_re  <= cpu_re  when is_ddr3l = '1' else '0';
-    ddr3l_we  <= cpu_we  when is_ddr3l = '1' else '0';
 
     -- ---------------------------------------------------------------
     -- BRAM
@@ -372,33 +361,35 @@ begin
     -- ---------------------------------------------------------------
     -- CLINT: read-only window over the mtime counter
     -- ---------------------------------------------------------------
-    -- (CLINT mtime_counter and mtime handled above)
-
-    -- ---------------------------------------------------------------
-    -- DDR3L controller
-    -- ---------------------------------------------------------------
-    u_ddr3l : entity work.ddr3l_controller
-        port map (
-            clk       => clk,
-            rst_n     => rst_n,
-            bus_addr  => cpu_addr,
-            bus_wdata => cpu_wdata,
-            bus_we    => ddr3l_we,
-            bus_re    => ddr3l_re,
-            bus_rdata => ddr3l_rdata,
-            bus_ready => ddr3l_ready,
-            -- DDR3L PHY interface signals (open; connect to PHY or package pins)
-            dq        => (others => 'Z'),
-            dqs_p     => open,
-            dqs_n     => open,
-            dm        => open,
-            odt       => open,
-            ras_n     => open,
-            cas_n     => open,
-            we_n      => open,
-            ba        => open,
-            a         => open
-        );
+    process(clk)
+        variable clint_val : std_logic_vector(63 downto 0);
+    begin
+        if rising_edge(clk) then
+            if rst_n = '0' then
+                clint_ready <= '0';
+                clint_rdata <= (others => '0');
+            else
+                clint_ready <= '0';
+                if is_clint = '1' and cpu_we = '1' then
+                    clint_ready <= '1';  -- writes silently ignored (read-only window)
+                elsif is_clint = '1' and cpu_re = '1' then
+                    clint_ready <= '1';
+                    case cpu_addr(7 downto 0) is
+                        when x"00" =>  -- MTIME_LO (low 32 bits, zero-extended)
+                            clint_val := (others => '0');
+                            clint_val(31 downto 0) := std_logic_vector(mtime_counter(31 downto 0));
+                            clint_rdata <= clint_val;
+                        when x"04" =>  -- MTIME_HI (high 32 bits, zero-extended)
+                            clint_val := (others => '0');
+                            clint_val(31 downto 0) := std_logic_vector(mtime_counter(63 downto 32));
+                            clint_rdata <= clint_val;
+                        when others =>
+                            clint_rdata <= (others => '0');
+                    end case;
+                end if;
+            end if;
+        end if;
+    end process;
 
     -- ---------------------------------------------------------------
     -- Output bus mux (combinational passthrough; selected peripheral's
@@ -411,8 +402,7 @@ begin
                  jtag_ready  when is_jtag  = '1' else
                  xadc_ready  when is_xadc  = '1' else
                  clint_ready when is_clint = '1' else
-                 eth_ready   when is_eth   = '1' else
-                 ddr3l_ready when is_ddr3l = '1' else
+                 eth_ready  when is_eth   = '1' else
                  '0';
 
     cpu_rdata <= bram_rdata  when is_bram  = '1' else
@@ -423,7 +413,6 @@ begin
                  shift_cell(xadc_rdata,  mmio_off) when is_xadc  = '1' else
                  shift_cell(clint_rdata, mmio_off) when is_clint = '1' else
                  shift_cell(eth_rdata,   mmio_off) when is_eth   = '1' else
-                 shift_cell(ddr3l_rdata, mmio_off) when is_ddr3l = '1' else
                  (others => '0');
 
 end architecture rtl;
