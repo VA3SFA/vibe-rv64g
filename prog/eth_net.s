@@ -83,10 +83,10 @@ _start:
     mov  x10, 0x0E               # CONTROL: MAC_EN|RX_EN|TX_EN (bit0 PHY-rst = 0)
     sd   x10, 0x000(x19)
 
-# --- link poll (5 s deadline, retry forever) --------------------------------
+# --- link poll (1 s deadline, retry forever) --------------------------------
 lbl_linkretry:
     csrr x21, mtime
-    mov  x22, 250000000          # 5 s @ 50 MHz
+    mov  x22, 50000000           # 1 s @ 50 MHz
     add  x22, x21, x22
 lbl_linkpoll:
     lw   x13, 0x004(x19)         # STATUS
