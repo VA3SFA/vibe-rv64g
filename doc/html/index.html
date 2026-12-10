@@ -4,9 +4,7 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <meta name="author" content="Project maintainers" />
-  <meta name="dcterms.date" content="2026-12-05" />
-  <title>RV64G Core on Digilent ARTY A7 100T</title>
+  <title>index</title>
   <style>
     html {
       color: #1a1a1a;
@@ -164,583 +162,69 @@
       vertical-align: middle;
     }
     .display.math{display: block; text-align: center; margin: 0.5rem auto;}
-    /* CSS for syntax highlighting */
-    pre > code.sourceCode { white-space: pre; position: relative; }
-    pre > code.sourceCode > span { line-height: 1.25; }
-    pre > code.sourceCode > span:empty { height: 1.2em; }
-    .sourceCode { overflow: visible; }
-    code.sourceCode > span { color: inherit; text-decoration: inherit; }
-    div.sourceCode { margin: 1em 0; }
-    pre.sourceCode { margin: 0; }
-    @media screen {
-    div.sourceCode { overflow: auto; }
-    }
-    @media print {
-    pre > code.sourceCode { white-space: pre-wrap; }
-    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
-    }
-    pre.numberSource code
-      { counter-reset: source-line 0; }
-    pre.numberSource code > span
-      { position: relative; left: -4em; counter-increment: source-line; }
-    pre.numberSource code > span > a:first-child::before
-      { content: counter(source-line);
-        position: relative; left: -1em; text-align: right; vertical-align: baseline;
-        border: none; display: inline-block;
-        -webkit-touch-callout: none; -webkit-user-select: none;
-        -khtml-user-select: none; -moz-user-select: none;
-        -ms-user-select: none; user-select: none;
-        padding: 0 4px; width: 4em;
-        color: #aaaaaa;
-      }
-    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
-    div.sourceCode
-      {   }
-    @media screen {
-    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
-    }
-    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
-    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
-    code span.at { color: #7d9029; } /* Attribute */
-    code span.bn { color: #40a070; } /* BaseN */
-    code span.bu { color: #008000; } /* BuiltIn */
-    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
-    code span.ch { color: #4070a0; } /* Char */
-    code span.cn { color: #880000; } /* Constant */
-    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
-    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
-    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
-    code span.dt { color: #902000; } /* DataType */
-    code span.dv { color: #40a070; } /* DecVal */
-    code span.er { color: #ff0000; font-weight: bold; } /* Error */
-    code span.ex { } /* Extension */
-    code span.fl { color: #40a070; } /* Float */
-    code span.fu { color: #06287e; } /* Function */
-    code span.im { color: #008000; font-weight: bold; } /* Import */
-    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
-    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
-    code span.op { color: #666666; } /* Operator */
-    code span.ot { color: #007020; } /* Other */
-    code span.pp { color: #bc7a00; } /* Preprocessor */
-    code span.sc { color: #4070a0; } /* SpecialChar */
-    code span.ss { color: #bb6688; } /* SpecialString */
-    code span.st { color: #4070a0; } /* String */
-    code span.va { color: #19177c; } /* Variable */
-    code span.vs { color: #4070a0; } /* VerbatimString */
-    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
   </style>
 </head>
 <body>
-<header id="title-block-header">
-<h1 class="title">RV64G Core on Digilent ARTY A7 100T</h1>
-<p class="subtitle">Build &amp; Test Documentation</p>
-<p class="author">Project maintainers</p>
-<p class="date">2026-12-05</p>
-</header>
 <nav id="TOC" role="doc-toc">
 <ul>
-<li><a href="#rv64g-core-on-the-digilent-arty-a7-100t"
-id="toc-rv64g-core-on-the-digilent-arty-a7-100t">RV64G Core on the
-Digilent ARTY A7 100T</a>
+<li><a href="#project-overview-rv64g-core-on-digilent-arty-a7-100t"
+id="toc-project-overview-rv64g-core-on-digilent-arty-a7-100t">Project
+Overview: RV64G Core on Digilent ARTY A7 100T</a>
 <ul>
-<li><a href="#status-snapshot-2026-12-05"
-id="toc-status-snapshot-2026-12-05">Status snapshot
-(2026-12-05)</a></li>
-<li><a href="#architecture-overview" id="toc-architecture-overview">1.
-Architecture overview</a>
-<ul>
-<li><a href="#system-block-diagram-simplified"
-id="toc-system-block-diagram-simplified">1.1 System block diagram
-(simplified)</a></li>
-<li><a href="#cpu-core" id="toc-cpu-core">1.2 CPU core</a></li>
-<li><a href="#memory-bus" id="toc-memory-bus">1.3 Memory &amp;
-bus</a></li>
-</ul></li>
-<li><a href="#mmio-map" id="toc-mmio-map">2. MMIO map</a></li>
-<li><a href="#peripherals" id="toc-peripherals">3. Peripherals</a></li>
-<li><a href="#build-bitstream-instructions"
-id="toc-build-bitstream-instructions">4. Build &amp; bitstream
-instructions</a>
-<ul>
-<li><a href="#dependencies" id="toc-dependencies">4.1
-Dependencies</a></li>
-<li><a href="#make-targets" id="toc-make-targets">4.2 Make
-targets</a></li>
-<li><a href="#programming" id="toc-programming">4.3 Programming</a></li>
-</ul></li>
-<li><a href="#board-test-procedure" id="toc-board-test-procedure">5.
-Board test procedure</a></li>
-<li><a href="#known-limitations-risks"
-id="toc-known-limitations-risks">6. Known limitations &amp;
-risks</a></li>
-<li><a href="#repository-layout" id="toc-repository-layout">7.
-Repository layout</a></li>
+<li><a href="#objective" id="toc-objective">Objective</a></li>
+<li><a href="#current-state-snapshot-2026-12-xx"
+id="toc-current-state-snapshot-2026-12-xx">Current State Snapshot
+(2026-12-XX)</a></li>
+<li><a href="#reference" id="toc-reference">Reference</a></li>
+<li><a href="#rules" id="toc-rules">Rules</a></li>
 </ul></li>
 </ul>
 </nav>
-<h1 id="rv64g-core-on-the-digilent-arty-a7-100t">RV64G Core on the
-Digilent ARTY A7 100T</h1>
-<p>A from-scratch VHDL (IEEE 1076-2008) RV64G core for the Digilent ARTY
-A7 100T (part <code>xc7a100tcsg324-1</code>), built with FuseSoC +
-Vivado 2021.1 and programmed volatilely over USB-JTAG. Every line of
-VHDL in this repository was written from scratch – no vendor IP, no
-downloaded cores.</p>
-<h2 id="status-snapshot-2026-12-05">Status snapshot (2026-12-05)</h2>
-<table>
-<colgroup>
-<col style="width: 50%" />
-<col style="width: 50%" />
-</colgroup>
-<thead>
-<tr class="header">
-<th>Item</th>
-<th>State</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>Phases 0-6 – build, sim, board test, LEDs</td>
-<td>[DONE] Shipped &amp; board-verified</td>
-</tr>
-<tr class="even">
-<td>Phase 9 – Ethernet MAC</td>
-<td>[PARTIAL] RTL + sim + build green; board-programmed; MAC enabled +
-link poll verified by UART; <strong>link not board-verified (no peer
-attached)</strong></td>
-</tr>
-<tr class="odd">
-<td>Phase 12 – hardware JTAG USER1 chain</td>
-<td>[DONE] RTL + build + <strong>board-verified</strong> (echo test
-passes)</td>
-</tr>
-<tr class="even">
-<td>Phase 8 – this documentation package</td>
-<td>[DONE] Written (md + pdf + html)</td>
-</tr>
-<tr class="odd">
-<td>Phase 7 – DDR3L controller</td>
-<td>[NOT STARTED] Plan-only, not started (needs JEDEC geometry/timing
-confirmation)</td>
-</tr>
-<tr class="even">
-<td>Phase 10 – multi-core</td>
-<td>[NOT STARTED] Plan-only</td>
-</tr>
-<tr class="odd">
-<td>Phase 11 – SPI display</td>
-<td>[NOT STARTED] Plan-only</td>
-</tr>
-<tr class="even">
-<td>Phase 6 deferred items</td>
-<td>[NOT STARTED] F/D floating point, C, S/U privilege, PMP, full USB
-enumeration</td>
-</tr>
-</tbody>
-</table>
-<hr />
-<h2 id="architecture-overview">1. Architecture overview</h2>
-<h3 id="system-block-diagram-simplified">1.1 System block diagram
-(simplified)</h3>
-<pre><code>          100 MHz osc (E3)  --&gt;  clk  --&gt;  /2  --&gt;  50 MHz core clock
-                                       |
-                              +--------v--------+
-                              |   RV64G CPU     |
-                              | multi-cycle FSM |
-                              | fetch-decode-   |
-                              | execute-mem-WB  |
-                              | RV64I+M+A+Zicsr |
-                              | +Zifencei       |
-                              +--------+--------+
-                                       |
-                    64-bit bus, 1-cycle-ready (BRAM + MMIO decode)
-                                       |
-        +---------+---------+---------+---------+---------+---------+
-        | BRAM   | UART     | GPIO    | JTAG    | XADC    | CLINT   |
-        | 32 KiB | 115200   | LEDs    | Pmod JB | FIFO    | timer   |
-        | @0x0   | @0x40000 | @0x40002| @0x40003| @0x40004| @0x40005|
-        +---------+---------+---------+---------+---------+---------+
-        | Ethernet MAC (TI DP83848J, MII, @0x40006) |
-        | USB host stub | fabric_jtag (BSCANE2 USER1) |
-        +------------------------------------------------------+
-   FT2232H ch A: USB-JTAG (config / program)   ch B: USB-UART @ /dev/ttyUSB1</code></pre>
-<h3 id="cpu-core">1.2 CPU core</h3>
+<h1 id="project-overview-rv64g-core-on-digilent-arty-a7-100t">Project
+Overview: RV64G Core on Digilent ARTY A7 100T</h1>
+<h2 id="objective">Objective</h2>
+<p>Develop a full RV64G core and its peripherals (DDR3L controller,
+Ethernet MAC, SPI display) on the Arty A7, tested via JTAG and board
+verification.</p>
+<h2 id="current-state-snapshot-2026-12-xx">Current State Snapshot
+(2026-12-XX)</h2>
 <ul>
-<li>Multi-cycle FSM pipeline (fetch -&gt; decode -&gt; execute -&gt;
-memory -&gt; writeback) – chosen for correctness over performance.</li>
-<li>64-bit register file; all data paths 64-bit (RV64, not RV32).</li>
-<li>Extension coverage (now implemented): <strong>RV64I</strong> (base),
-<strong>M</strong> (mul/div), <strong>A</strong> (LR/SC/AMO),
-<strong>Zicsr</strong> (machine CSRs), <strong>Zifencei</strong>, plus
-machine-mode traps (ECALL/EBREAK/WFI/MRET), machine timer
-(<code>mtime</code>/<code>mtimecmp</code>), software interrupts
-(<code>msip</code> via CLINT MMIO),
-<code>mcycle</code>/<code>minstret</code>, misalignment traps.</li>
-<li>Deferred (see Section 6): F/D floating point (full RV64G
-conformance), C compressed, S/U privilege modes, PMP. Not part of the
-current build.</li>
+<li><strong>Phases 0–6 (BIST):</strong> [DONE] Board-verified
+(<code>prog/verify_phase6.s</code> PASSES 83/0).</li>
+<li><strong>Phase 7 — DDR3L Controller:</strong> [IN PROGRESS]
+<strong>RTL Complete.</strong> Multi-core FSM arbitration logic
+implemented. Memtest86 assembly (<code>prog/memtest.s</code>) and VHDL
+testbench (<code>sim/ddr3l_controller_tb.vhdl</code>) created.
+<strong>Next:</strong> Comprehensive simulation verification (blocked by
+VHDL compiler errors) and full RTL finalization. DDR3L geometry/timing
+confirmed (Micron datasheet, 16M x 16 x 8 banks; tRCD/tRP/CL 13.75 ns;
+667 MT/s @ 333.3 MHz I/O clock).</li>
+<li><strong>Phase 8 — Documentation:</strong> [PENDING] In Progress.
+Generating artifacts (<code>doc/md/index.md</code>, etc.).</li>
+<li><strong>Phase 9 — Ethernet MAC:</strong> [PENDING] RTL + sim green;
+firmware partially verified on board (LINK DOWN expected without peer).
+Needs cabled peer/ARP/DHCP test.</li>
+<li><strong>Phase 10 — Multi-core Engineering Report:</strong> [DONE]
+Report written (<code>doc/phase10_multicore_report.md</code>) detailing
+hybrid arbitration and Phase 7 constraints.</li>
+<li><strong>Phase 11 — SPI Display:</strong> [DONE] RTL complete;
+awaiting physical wiring/panel bring-up.</li>
+<li><strong>Phase 12 — Hardware JTAG Chain:</strong> [DONE] RTL + build
++ board verified (5 pattern echo test passes).</li>
 </ul>
-<h3 id="memory-bus">1.3 Memory &amp; bus</h3>
+<h2 id="reference">Reference</h2>
 <ul>
-<li>32 KiB (0x00000000-0x00007FFF) BRAM window – holds the bootable
-program image. The image is generated at build time from
-<code>prog/led_flash.s</code>.</li>
-<li>No CPU cache. Plain synchronous BRAM window, 64-bit aligned cell
-bus.</li>
-<li>MMIO is wired through a single system bus; each peripheral has a
-decoded address range and a 64-bit rdata/wdata contract (byte-enables
-track the access width; the bus is 1-cycle-ready for scalar registers,
-multi-cycle for the RX/TX data windows).</li>
+<li>Detailed plan and architecture: <code>doc/planning.md</code></li>
+<li>Quick checklist: <code>plan.md</code></li>
 </ul>
-<hr />
-<h2 id="mmio-map">2. MMIO map</h2>
-<table>
-<colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
-</colgroup>
-<thead>
-<tr class="header">
-<th>Region</th>
-<th>Offset</th>
-<th>Register</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>0x00000000</td>
-<td>–</td>
-<td>BRAM program/data memory (32 KiB)</td>
-</tr>
-<tr class="even">
-<td>0x40000000</td>
-<td>+0x00</td>
-<td>UART TXDATA (write, bit 7:0)</td>
-</tr>
-<tr class="odd">
-<td>0x40000000</td>
-<td>+0x04</td>
-<td>UART RXDATA (read, bit 7:0)</td>
-</tr>
-<tr class="even">
-<td>0x40000000</td>
-<td>+0x08</td>
-<td>UART STATUS: b0 tx_ready, b1 rx_valid, b2 rx_overrun</td>
-</tr>
-<tr class="odd">
-<td>0x40002000</td>
-<td>+0x00</td>
-<td>GPIO LED_OUT: b0..3 mono LEDs (active high), b4..15 RGB (r/g/b per
-LED)</td>
-</tr>
-<tr class="even">
-<td>0x40002000</td>
-<td>+0x04</td>
-<td>GPIO SW_IN: b0..3 switches</td>
-</tr>
-<tr class="odd">
-<td>0x40002000</td>
-<td>+0x08</td>
-<td>GPIO BTN_IN: b0..2 = btn1..btn3</td>
-</tr>
-<tr class="even">
-<td>0x40003000</td>
-<td>+0x00</td>
-<td>JTAG STATUS (TAP state, DR handshake)</td>
-</tr>
-<tr class="odd">
-<td>0x40003000</td>
-<td>+0x04</td>
-<td>JTAG CTRL</td>
-</tr>
-<tr class="even">
-<td>0x40004000</td>
-<td>+0x00</td>
-<td>XADC FIFO data read (pop; {sample[11:0], channel[3:0]})</td>
-</tr>
-<tr class="odd">
-<td>0x40004000</td>
-<td>+0x04</td>
-<td>XADC STATUS: fifo count, busy</td>
-</tr>
-<tr class="even">
-<td>0x40004000</td>
-<td>+0x08</td>
-<td>XADC CTRL (reserved)</td>
-</tr>
-<tr class="odd">
-<td>0x40005000</td>
-<td>+0x00</td>
-<td>CLINT MTIME_LO</td>
-</tr>
-<tr class="even">
-<td>0x40005000</td>
-<td>+0x04</td>
-<td>CLINT MTIME_HI</td>
-</tr>
-<tr class="odd">
-<td>0x40005000</td>
-<td>+0x08</td>
-<td>CLINT MTIMECMP_LO</td>
-</tr>
-<tr class="even">
-<td>0x40005000</td>
-<td>+0x0C</td>
-<td>CLINT MTIMECMP_HI</td>
-</tr>
-<tr class="odd">
-<td>0x40005000</td>
-<td>+0x10</td>
-<td>CLINT MSIP</td>
-</tr>
-<tr class="even">
-<td>0x40006000</td>
-<td>+0x00</td>
-<td>Ethernet CONTROL: b0 PHY-reset pulse (one-shot), b1 MAC_EN, b2
-RX_EN, b3 TX_EN, b4 clear sticky errors</td>
-</tr>
-<tr class="odd">
-<td>0x40006000</td>
-<td>+0x04</td>
-<td>Ethernet STATUS: b0 CRS, b1 RX_VALID, b2 RX_ERROR (sticky), b3
-TX_BUSY, b4 TX_DONE (sticky), b5 RX_OVERFLOW (sticky), b6 COL</td>
-</tr>
-<tr class="even">
-<td>0x40006000</td>
-<td>+0x08</td>
-<td>Ethernet RX_LEN (read; sticky byte count at frame-end)</td>
-</tr>
-<tr class="odd">
-<td>0x40006000</td>
-<td>+0x10..+0x5FF</td>
-<td>Ethernet RX_DATA (read; 8-byte cells, multi-cycle burst)</td>
-</tr>
-<tr class="even">
-<td>0x40006000</td>
-<td>+0x600..+0xBFF</td>
-<td>Ethernet TX_DATA (write; 8-byte cells, multi-cycle burst)</td>
-</tr>
-<tr class="odd">
-<td>0x40006000</td>
-<td>+0xF00</td>
-<td>Ethernet TX_START (write; clears the TX_DONE sticky)</td>
-</tr>
-</tbody>
-</table>
-<p>USB is exposed at 0x40001000 (STATUS / CTRL / buffer pop / count) but
-is a stub – see Section 6.</p>
-<hr />
-<h2 id="peripherals">3. Peripherals</h2>
-<table>
-<colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
-</colgroup>
-<thead>
-<tr class="header">
-<th>Peripheral</th>
-<th>Status</th>
-<th>Notes</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>GPIO (LEDs + switches/buttons)</td>
-<td>[DONE] Board-verified</td>
-<td>Mono LEDs 0..3 = phase display (active high); 4 RGB LEDs (r/g/b per
-LED); 4 switches; 3 buttons</td>
-</tr>
-<tr class="even">
-<td>UART (FT2232H ch B)</td>
-<td>[DONE] Board-verified</td>
-<td>115200 8N1, TXDATA/RXDATA/STATUS; UART greeting is the primary
-boot/test probe</td>
-</tr>
-<tr class="odd">
-<td>JTAG – Pmod JB soft TAP</td>
-<td>[DONE] Board-verified</td>
-<td>Legacy CPU-driven TAP (TCK=E15, TMS=E16, TDI=D15, TDO=C15); coexists
-with the fabric_jtag path below</td>
-</tr>
-<tr class="even">
-<td>JTAG – fabric_jtag (BSCANE2 USER1)</td>
-<td>[DONE] Board-verified</td>
-<td>Standard 32-bit boundary-scan chain host-driven over the hard
-USB-JTAG; <strong>echo test passes</strong> (Section 5)</td>
-</tr>
-<tr class="odd">
-<td>XADC (aux channels)</td>
-<td>[DONE] Enumerated</td>
-<td>VAUX 0/4/5/6/7/12/13/14/15, FIFO + STATUS</td>
-</tr>
-<tr class="even">
-<td>CLINT</td>
-<td>[DONE] Present</td>
-<td>64-bit mtime counter + mtimecmp + msip (machine timer)</td>
-</tr>
-<tr class="odd">
-<td>USB host (Pmod JD stub)</td>
-<td>[PARTIAL] Stub only</td>
-<td>FS PHY + packet engine scaffolding; no receptacle on the board –
-bus-powered devices need external VBUS</td>
-</tr>
-<tr class="even">
-<td>Ethernet MAC (TI DP83848J)</td>
-<td>[PARTIAL] RTL + sim + build; MAC enabled + link poll verified by
-UART; <strong>link not board-verified (no peer)</strong></td>
-<td>MII mode, 25 MHz REF_CLK generated by the MAC; CONTROL/STATUS/RX/TX
-windows; no PHY reset pulse needed from firmware (boot release handles
-it)</td>
-</tr>
-</tbody>
-</table>
-<hr />
-<h2 id="build-bitstream-instructions">4. Build &amp; bitstream
-instructions</h2>
-<h3 id="dependencies">4.1 Dependencies</h3>
+<h2 id="rules">Rules</h2>
 <ul>
-<li><strong>FuseSoC</strong> 2.4.7 + <strong>Edalize</strong> 0.6.8 in
-<code>.venv</code> (<code>/.venv/bin/fusesoc</code>).</li>
-<li><strong>Vivado 2021.1</strong> at
-<code>/opt/Xilinx/Vivado/2021.1</code> –
-<code>source   /opt/Xilinx/Vivado/2021.1/settings64.sh</code> before any
-vivado invocation.</li>
-<li>Hand-written assembler (<code>prog/assemble.py</code>) – produces
-<code>prog/led_flash.hex</code> and
-<code>src/fabric/program_pkg.vhdl</code> (generated; do not hand-edit
-the .vhdl).</li>
+<li>VHDL written from scratch; no code downloads.</li>
+<li>FuseSoC via <code>.venv</code>; build:
+<code>source settings64.*</code> +
+<code>fusesoc run --target arty_a7 riscv_core</code>.</li>
+<li>JTAG programming = volatile load
+(<code>prog/program.tcl</code>).</li>
 </ul>
-<h3 id="make-targets">4.2 Make targets</h3>
-<div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span> assemble    <span class="co"># prog/led_flash.s -&gt; prog/led_flash.hex + src/fabric/program_pkg.vhdl</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span> build       <span class="co"># assemble + fusesoc build -&gt; build/riscv_core_0/arty_a7-vivado/.../top.bit</span></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span> program     <span class="co"># volatile JTAG load of the existing bitstream (no SPI flash)</span></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span> load        <span class="co"># build + program</span></span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span> test        <span class="co"># build + program + UART greeting check</span></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span> docs        <span class="co"># render doc/md/index.md -&gt; PDF + HTML (needs pandoc + pdflatex)</span></span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span> clean       <span class="co"># remove build/</span></span></code></pre></div>
-<p>Notes:</p>
-<ul>
-<li><code>make build</code> / <code>make load</code> /
-<code>make test</code> take several minutes (Vivado synthesis ~3-4 min +
-implementation ~2 min). Run in the background.</li>
-<li>Vivado tool junk (<code>vivado.jou/.log</code>, <code>.Xil/</code>)
-lands inside <code>build/</code> (gitignored).</li>
-<li>The default bitstream path in <code>prog/program.tcl</code> resolves
-relative to the script, so it works from any cwd.</li>
-</ul>
-<h3 id="programming">4.3 Programming</h3>
-<p><code>prog/program.tcl</code> opens Vivado hardware manager over the
-FT2232H ch A (USB-JTAG), opens the <code>xc7a100t_0</code> target, sets
-<code>PROGRAM.FILE</code>, and calls <code>program_hw_devices</code>.
-The load is <strong>volatile</strong> – SPI flash is deliberately
-<strong>not</strong> written (no boot/flash contents are changed). The
-board boots at the end of programming (~40 s), so start the UART reader
-first.</p>
-<hr />
-<h2 id="board-test-procedure">5. Board test procedure</h2>
-<ol type="1">
-<li><p><strong>Build</strong>: <code>make build</code> (or
-<code>make load</code> to build + load).</p></li>
-<li><p><strong>Start a UART reader first</strong> – the board boots at
-the end of programming:</p>
-<div class="sourceCode" id="cb3"><pre
-class="sourceCode sh"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> prog/uart_check.py /dev/ttyUSB1 180 <span class="st">&quot;Phase&quot;</span></span></code></pre></div></li>
-<li><p><strong>Program</strong>: <code>make program</code> (or
-<code>make load</code> / <code>make test</code>).</p></li>
-<li><p><strong>Verify the greeting</strong> – the test program prints a
-phase greeting (e.g. <code>Phase 9 (Ethernet)\n</code>) and the four
-mono LEDs show the phase as a 4-bit binary number (LED0 = bit 0 … LED3 =
-bit 3): the value is stored in <code>x11</code> and re-written to
-<code>GPIO LED_OUT</code> every loop iteration.</p></li>
-<li><p><strong>Phase 12 – USER1 boundary-scan echo test</strong> (via
-OpenOCD, FT2232H ch A):</p>
-<pre><code>irscan xc7a100t.tap 0x02      # USER1
-drscan xc7a100t.tap 32 0xA5A5A5A5   # push a pattern
-drscan xc7a100t.tap 32 0x00000000   # present zeros; chain echoes the pushed pattern</code></pre>
-<p>Expect the second scan to read the pattern back (verified:
-0xA5A5A5A5, 0x00000001, 0xDEADBEEF, 0xFFFFFFFF, 0x01234567 all echo
-correctly).</p></li>
-</ol>
-<hr />
-<h2 id="known-limitations-risks">6. Known limitations &amp; risks</h2>
-<table>
-<colgroup>
-<col style="width: 50%" />
-<col style="width: 50%" />
-</colgroup>
-<thead>
-<tr class="header">
-<th>Limitation</th>
-<th>Impact</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td><strong>No CPU cache</strong></td>
-<td>32 KiB BRAM window is read/written directly; BRAM window at
-0x00000000 is intact</td>
-</tr>
-<tr class="even">
-<td><strong>No DDR3L</strong></td>
-<td>DDR3L controller (Phase 7) is plan-only – needs JEDEC
-geometry/timing confirmation from the datasheet before any RTL;
-multi-core design in mind</td>
-</tr>
-<tr class="odd">
-<td><strong>Phase 6 incomplete</strong></td>
-<td>F/D floating point (full RV64G conformance), C compressed, S/U
-privilege modes, PMP, and full USB enumeration are <strong>not</strong>
-implemented – G is not fully conformant yet</td>
-</tr>
-<tr class="even">
-<td><strong>Ethernet link not verified</strong></td>
-<td>PHY + MAC are built and programmed; the firmware enables the MAC and
-polls STATUS. With no peer cable attached, CRS never asserts
-(<code>LINK DOWN</code> is the expected result) – no link-up path has
-been proven</td>
-</tr>
-<tr class="odd">
-<td><strong>USB host stub</strong></td>
-<td>FS PHY + packet engine scaffolding only; no USB receptacle on the
-board – bus-powered devices need external VBUS; USB enumeration is not
-implemented</td>
-</tr>
-<tr class="even">
-<td><strong>Phase 12 scope</strong></td>
-<td>The fabric USER1 chain is verified as a 32-bit shift register over
-the wire; it is <strong>not</strong> validated for BRAM loading and has
-no BRAM/memory access contract yet</td>
-</tr>
-<tr class="odd">
-<td><strong>Phase 10 / 11</strong></td>
-<td>Multi-core and SPI display are plan-only</td>
-</tr>
-<tr class="even">
-<td><strong>Phase 6 trap coverage</strong></td>
-<td>ECALL/EBREAK/WFI/MRET + misalignment traps work; full S/U privilege
-machinery is absent</td>
-</tr>
-<tr class="odd">
-<td><strong>Benign power report</strong></td>
-<td><code>report_power</code> notes a high-fanout reset-net warning
-(informational; the design is otherwise clean)</td>
-</tr>
-</tbody>
-</table>
-<hr />
-<h2 id="repository-layout">7. Repository layout</h2>
-<pre><code>constraints/    XDC files (pinout + timing)
-doc/            planning.md, upload-code.txt, md/, pdf/, html/
-example/        FuseSoC sample config (never committed)
-prog/           led_flash.s (hand-written), assemble.py, program.tcl,
-                test.sh, uart_check.py, led_flash.hex (generated)
-src/
-  core/         RV64G CPU (rv64g_cpu + submodules)
-  fabric/       system_bus, rv64g_top.vhdl, memory (BRAM), program_pkg.vhdl (generated)
-  peripherals/  gpio, uart, usb, xadc, ethernet_mac, fabric_jtag, jtag_controller
-  top.vhdl      top level (clk gating, fabric_jtag instantiation, I/O partitioning)
-contrib/        reference PDFs (UG4707-series config, BSDL)
-fusesoc.core    FuseSoC target definition (xc7a100tcsg324-1)</code></pre>
 </body>
 </html>

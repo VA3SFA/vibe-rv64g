@@ -41,11 +41,11 @@ set_property -dict { PACKAGE_PIN K1  IOSTANDARD LVCMOS33 } [get_ports { led3_r }
 set_property -dict { PACKAGE_PIN H6  IOSTANDARD LVCMOS33 } [get_ports { led3_g }]
 set_property -dict { PACKAGE_PIN K2  IOSTANDARD LVCMOS33 } [get_ports { led3_b }]
 
-# USB-UART (FTDI FT2232H channel B)
-# uart_txd: FPGA TX -> host RX (Digilent sch net uart_rxd_out)
-# uart_rxd: host TX -> FPGA RX (Digilent sch net uart_txd_in)
-set_property -dict { PACKAGE_PIN D10 IOSTANDARD LVCMOS33 } [get_ports { uart_txd }]
-set_property -dict { PACKAGE_PIN A9  IOSTANDARD LVCMOS33 } [get_ports { uart_rxd }]
+set_property -dict { PACKAGE_PIN G1  IOSTANDARD LVCMOS33 } [get_ports { sclk }]
+set_property -dict { PACKAGE_PIN H1  IOSTANDARD LVCMOS33 } [get_ports { mosi }]
+set_property -dict { PACKAGE_PIN F1  IOSTANDARD LVCMOS33 } [get_ports { cs_n }]
+set_property -dict { PACKAGE_PIN C1  IOSTANDARD LVCMOS33 } [get_ports { dc }]
+set_property -dict { PACKAGE_PIN C15 IOSTANDARD LVCMOS33 } [get_ports { res_n }]
 
 # Soft JTAG TAP on Pmod JB (the on-board FTDI JTAG is reserved for Vivado configuration)
 set_property -dict { PACKAGE_PIN E15 IOSTANDARD LVCMOS33 } [get_ports { jtag_tck }]

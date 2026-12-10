@@ -82,6 +82,9 @@ _start:
 
     mov  x10, 0x0E               # CONTROL: MAC_EN|RX_EN|TX_EN (bit0 PHY-rst = 0)
     sd   x10, 0x000(x19)
+    li   x5, 10000000 phy_stabilize
+    addi x5, x5, -1
+    bnez x5, phy_stabilize
 
 # --- link poll (1 s deadline, retry forever) --------------------------------
 lbl_linkretry:

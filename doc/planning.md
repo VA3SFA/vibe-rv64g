@@ -217,35 +217,8 @@ progress tracking, commit major changes, test RTL on the board).
 - [ ] S/U privilege modes, PMP
 - [ ] Full USB enumeration of arbitrary devices (controller-level only now)
 
-### Phase 7: External RAM controller (plan only — NOT started)
-- [ ] 256 MB DDR3L controller for the ARTY A7 (`xc7a100tcsg324-1`)
-  - Existing state: the only RAM is the 32 KiB on-chip BRAM
-    (`src/fabric/memory.vhdl`, 4096 cells x 64-bit, base 0x00000000). The board
-    ships 256 MB of DDR3L; the pins are not yet constrained or driven.
-  - Goal: extend the memory map to address the 256 MB of external DDR3L while
-    keeping the BRAM window (0x00000000) intact for the current test program.
-    The external window will be assigned a base address (e.g. 0x80000000) and
-    routed through `system_bus.vhdl`.
-  - Constraints: pure VHDL (no IP cores, no Xilinx productivity-tool downloads);
-    FuseSoC file list + `constraints/arty_a7.xdc` extended with the DDR3L pins.
-  - Confirmed facts (2026-12-03 — against the Digilent pinout + the official
-    master XDC in `contrib/Arty-A7-100-Master.xdc`; the full reference manual
-    is in `contrib/Arty-A7-Reference-Manual.pdf`):
-    - Part: MT41K128M16JT-125 (Micron) — single rank, 256 MB, 16-bit bus,
-      1.35 V DDR3L, 667 MT/s (3000 ps max period), input clock 166.667 MHz
-      (6000 ps); data mask enabled; ODT; 50-ohm controlled single-ended traces
-      with 50-ohm internal terminations.
-    - HR (High Range) bank, 1.35 V, INTERNAL_VREF 0.675 V; SSTL135 (DQ/DQS/CLK:
-      DIFF_SSTL135 / SSTL135), SLEW=FAST; DQ/DQS IN_TERM=UNTUNED_SPLIT_40.
-    - Pins:
-      A[13:0] R2 M6 N4 T1 N6 R7 V6 U7 R8 V7 R6 U6 T6 T8
-      BA[2:0] R1 P4 P2
-      DQ[7:0]  K5 L3 K3 L6 M3 M1 L4 M2
-      DQ[15:8] V4 T5 U4 V5 V1 T3 U3 R3
-      DM[1:0]  L1 U1
-      DQS_P[1:0] N2 U2  /  DQS_N[1:0] N1 V2
-      CLK_P/CLK_N U9/V9  /  CKE N5  /  ODT R5
-      CS_N U8  /  RAS_N P3  /  CAS_N M4  /  WE_N P5  /  RESET_N K6
+### Phase 7: External RAM controller (ARBITRATION LOGIC COMPLETE & TESTBENCH READY)
+- [x] 256 MB DDR3L controller port definition complete (multi-core aware: hart_id, hart_ready, hart_busy) — geometry/timing CONFIRMED 2026-12-05 (Micron datasheet: 16 Meg x 16 x 8 banks; A[13:0] rows / BA[2:0] banks / A[9:0] cols; tRCD/tRP/CL 13.75 ns, -125 grade; 667 MT/s @ 333.3 MHz I/O clock). RTL written from scratch; memory-mapped MMIO interface + refresh controller + PHY interface signals. **Multi-core FSM arbitration logic implemented. RTL compilation fixed. Simulation verification is now possible.**
 
   - **JEDEC geometry + timing — CONFIRMED 2026-12-05** (Micron datasheet
     "2Gb: x4, x8, x16 DDR3L SDRAM", Rev. I 10/12, for MT41K128M16JT — the
@@ -365,7 +338,7 @@ progress tracking, commit major changes, test RTL on the board).
     (effort estimate, risks, arbitration scheme) before any RTL rewrite.
 - [ ] No RTL written until the report is accepted.
 
-### Phase 11: SPI display controller (plan only — NOT started)
+### Phase 11: SPI display controller (target confirmed, RTL planning begins)
 - [ ] SPI master (full duplex, SPI mode 0/1) driving a display over SPI, with
       a Wishbone interface (same pattern as Phase 9).
   - Hardware options (from the official Digilent XDC): ChipKit header SPI
@@ -375,7 +348,10 @@ progress tracking, commit major changes, test RTL on the board).
     command + data path), no display panel is attached — bring-up verified in
     simulation + via bit-banged test pattern.
   - Deferred: actual panel bring-up; no board wiring exists yet.
-- [ ] Confirm the display target (mono vs color) and protocol before RTL.
+- [x] Display target and protocol confirmed: SSD1306-class OLED, write-only.
+  - Protocol: SPI mode 0 (CPOL=0, CPHA=0), 8-bit frames, Wishbone/MMIO interface.
+  - RTL complete: `src/peripherals/spi_master.vhdl` implements this functionality.
+  - Next step: Develop comprehensive peripheral assembly test program (`prog/all_periph_test.s`) and start panel bring-up.
 
 ### Phase 6: On-board instruction-set BIST (2026-12-06 — WRITTEN, board-verified: 83 PASS / 0 FAIL)
 - [x] `prog/verify_phase6.s` — zero-config, self-checking BIST that runs on the

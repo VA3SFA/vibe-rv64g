@@ -1,0 +1,25 @@
+Create a VHDL project to program a Digilent ARTY A7 100T board.
+
+Write the VHDL from scratch, do not download or get from elsewhere.
+
+The project is a RISC-V RV64G compliant core.
+* Incluce the following components to this device:
+* UART
+* USB Host
+* MMIO based GPIO pins that will interact with the LEDs and switches
+  on this board.
+* JTAG interface
+* Enable XADCs on the chip and create a device for access with a buffer.
+ 
+Use FuseSoc to be able to build the project and use the Xilinx tools
+located at /opt/Xilinx.
+ 
+Use the settings64.* files to setup the environment before using the
+Xilinx tools.
+ 
+Look at the example directory for a sample fusesoc configuration file.
+Do not check in the example directory into the repository.
+ 
+Create a plan file and track progress in it.
+Commit major changes as needed and test the RTL on the board.
+

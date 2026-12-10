@@ -71,7 +71,7 @@ architecture rtl of ethernet_mac is
     --------------------------------------------------------------------
     -- Constants
     --------------------------------------------------------------------
-    constant RESET_HOLD_CYCLES : natural := 5000;       -- 100 us at 50 MHz
+    constant RESET_HOLD_CYCLES : natural := 2000000;     -- 40 ms at 50 MHz, minimum for PHY auto-negotiation
     constant RX_LEN_MAX        : natural := 1520;       -- 190 cells x 8 bytes
 
     --------------------------------------------------------------------
