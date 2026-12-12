@@ -24,13 +24,13 @@ _start:
     sd   x11, 0x00(x16)
 
     # install trap vector
-    mov  x11, lbl_trap_entry
+    la x11, lbl_trap_entry
     csrw mtvec, x11
 
     addi x30, x0, 0
     addi x31, x0, 0
 
-    mov  x10, str_greeting
+    la x10, str_greeting
     call lbl_puts
 
     # ---------------- R-type ALU ----------------
@@ -38,176 +38,176 @@ _start:
     addi x22, x0, 300
     add  x23, x21, x22
     addi x10, x0, 1300
-    mov  x11, x23
-    mov  x12, str_add
+    mv x11, x23
+    la x12, str_add
     call lbl_check
 
     addi x21, x0, 1000
     addi x22, x0, 300
     sub  x23, x21, x22
     addi x10, x0, 700
-    mov  x11, x23
-    mov  x12, str_sub
+    mv x11, x23
+    la x12, str_sub
     call lbl_check
 
     addi x21, x0, 3
     addi x22, x0, 4
     sll  x23, x21, x22
     addi x10, x0, 48
-    mov  x11, x23
-    mov  x12, str_sll
+    mv x11, x23
+    la x12, str_sll
     call lbl_check
 
     addi x21, x0, 100
     addi x22, x0, 4
     srl  x23, x21, x22
     addi x10, x0, 6
-    mov  x11, x23
-    mov  x12, str_srl
+    mv x11, x23
+    la x12, str_srl
     call lbl_check
 
     addi x21, x0, -8
     addi x22, x0, 2
     sra  x23, x21, x22
     addi x10, x0, -2
-    mov  x11, x23
-    mov  x12, str_sra
+    mv x11, x23
+    la x12, str_sra
     call lbl_check
 
     addi x21, x0, 7
     addi x22, x0, 10
     slt  x23, x21, x22
     addi x10, x0, 1
-    mov  x11, x23
-    mov  x12, str_slt
+    mv x11, x23
+    la x12, str_slt
     call lbl_check
 
     addi x21, x0, 0x10
     addi x22, x0, 0x0F
     sltu x23, x21, x22
     addi x10, x0, 0
-    mov  x11, x23
-    mov  x12, str_sltu
+    mv x11, x23
+    la x12, str_sltu
     call lbl_check
 
     addi x21, x0, 0xFF
     addi x22, x0, 0x0F
     and  x23, x21, x22
     addi x10, x0, 0x0F
-    mov  x11, x23
-    mov  x12, str_and
+    mv x11, x23
+    la x12, str_and
     call lbl_check
 
     addi x21, x0, 0xF0
     addi x22, x0, 0x0F
     or   x23, x21, x22
     addi x10, x0, 0xFF
-    mov  x11, x23
-    mov  x12, str_or
+    mv x11, x23
+    la x12, str_or
     call lbl_check
 
     addi x21, x0, 0xFF
     addi x22, x0, 0x0F
     xor  x23, x21, x22
     addi x10, x0, 0xF0
-    mov  x11, x23
-    mov  x12, str_xor
+    mv x11, x23
+    la x12, str_xor
     call lbl_check
 
     # ---------------- I-type ----------------
     addi x21, x0, 5
     addi x21, x21, 7
     addi x10, x0, 12
-    mov  x11, x21
-    mov  x12, str_addi
+    mv x11, x21
+    la x12, str_addi
     call lbl_check
 
     addi x21, x0, 1
     slli x23, x21, 31
     ld   x10, 0x00e8(x19)
-    mov  x11, x23
-    mov  x12, str_slli
+    mv x11, x23
+    la x12, str_slli
     call lbl_check
 
     addi x21, x0, 100
     srli x23, x21, 4
     addi x10, x0, 6
-    mov  x11, x23
-    mov  x12, str_srli
+    mv x11, x23
+    la x12, str_srli
     call lbl_check
 
     addi x21, x0, -100
     srai x23, x21, 2
     ld   x10, 0x00b0(x19)
-    mov  x11, x23
-    mov  x12, str_srai
+    mv x11, x23
+    la x12, str_srai
     call lbl_check
 
     addi x21, x0, 7
     addi x22, x0, 10
     slti x23, x21, 10
     addi x10, x0, 1
-    mov  x11, x23
-    mov  x12, str_slti
+    mv x11, x23
+    la x12, str_slti
     call lbl_check
 
     ld   x21, 0x00b8(x19)
     addi x22, x0, 0x10
     sltiu x23, x21, 0x10
     addi x10, x0, 0
-    mov  x11, x23
-    mov  x12, str_sltiu
+    mv x11, x23
+    la x12, str_sltiu
     call lbl_check
 
     addi x21, x0, 0xFF
     xori x23, x21, 0x0F
     addi x10, x0, 0xF0
-    mov  x11, x23
-    mov  x12, str_xori
+    mv x11, x23
+    la x12, str_xori
     call lbl_check
 
     addi x21, x0, 0xF0
     ori  x23, x21, 0x0F
     addi x10, x0, 0xFF
-    mov  x11, x23
-    mov  x12, str_ori
+    mv x11, x23
+    la x12, str_ori
     call lbl_check
 
     addi x21, x0, 0xFF
     andi x23, x21, 0x0F
     addi x10, x0, 0x0F
-    mov  x11, x23
-    mov  x12, str_andi
+    mv x11, x23
+    la x12, str_andi
     call lbl_check
 
     # ---------------- lui / auipc ----------------
     lui  x21, 0x12345
     lui  x10, 0x12345
-    mov  x11, x21
-    mov  x12, str_lui
+    mv x11, x21
+    la x12, str_lui
     call lbl_check
 
     lbl_auipc_here:
         auipc x21, 0x0
-        mov  x10, lbl_auipc_here
-        mov  x11, x21
-        mov  x12, str_auipc
+        la x10, lbl_auipc_here
+        mv x11, x21
+        la x12, str_auipc
         call lbl_check
 
     # ---------------- control flow ----------------
         jal  x23, lbl_jal_after
     lbl_jal_after:
-        mov  x10, lbl_jal_after
-        mov  x11, x23
-        mov  x12, str_jal
+        la x10, lbl_jal_after
+        mv x11, x23
+        la x12, str_jal
         call lbl_check
 
-        mov  x22, lbl_jalr_after
+        la x22, lbl_jalr_after
         jalr x23, x22, 0
     lbl_jalr_after:
-        mov  x10, lbl_jalr_after
-        mov  x11, x23
-        mov  x12, str_jalr
+        la x10, lbl_jalr_after
+        mv x11, x23
+        la x12, str_jalr
         call lbl_check
 
         j    lbl_j_skip
@@ -215,8 +215,8 @@ _start:
     lbl_j_skip:
         addi x23, x0, 42
         addi x10, x0, 42
-        mov  x11, x23
-        mov  x12, str_j
+        mv x11, x23
+        la x12, str_j
         call lbl_check
 
         addi x21, x0, 7
@@ -228,8 +228,8 @@ _start:
         addi x23, x0, 1
     lbl_beq_check:
         addi x10, x0, 1
-        mov  x11, x23
-        mov  x12, str_beq_t
+        mv x11, x23
+        la x12, str_beq_t
         call lbl_check
 
         addi x21, x0, 7
@@ -241,8 +241,8 @@ _start:
         addi x23, x0, 1
     lbl_beq_f_check:
         addi x10, x0, 0
-        mov  x11, x23
-        mov  x12, str_beq_f
+        mv x11, x23
+        la x12, str_beq_f
         call lbl_check
 
         addi x21, x0, 7
@@ -254,8 +254,8 @@ _start:
         addi x23, x0, 1
     lbl_bne_check:
         addi x10, x0, 1
-        mov  x11, x23
-        mov  x12, str_bne_t
+        mv x11, x23
+        la x12, str_bne_t
         call lbl_check
 
         addi x21, x0, 3
@@ -267,8 +267,8 @@ _start:
         addi x23, x0, 1
     lbl_blt_check:
         addi x10, x0, 1
-        mov  x11, x23
-        mov  x12, str_blt_t
+        mv x11, x23
+        la x12, str_blt_t
         call lbl_check
 
         addi x21, x0, 7
@@ -280,8 +280,8 @@ _start:
         addi x23, x0, 1
     lbl_bge_check:
         addi x10, x0, 1
-        mov  x11, x23
-        mov  x12, str_bge_t
+        mv x11, x23
+        la x12, str_bge_t
         call lbl_check
 
         ld   x21, 0x00b8(x19)
@@ -293,8 +293,8 @@ _start:
         addi x23, x0, 1
     lbl_bltu_check:
         addi x10, x0, 0
-        mov  x11, x23
-        mov  x12, str_bltu_f
+        mv x11, x23
+        la x12, str_bltu_f
         call lbl_check
 
         addi x21, x0, 7
@@ -306,51 +306,51 @@ _start:
         addi x23, x0, 1
     lbl_bgeu_check:
         addi x10, x0, 1
-        mov  x11, x23
-        mov  x12, str_bgeu_t
+        mv x11, x23
+        la x12, str_bgeu_t
         call lbl_check
 
     # ---------------- loads ----------------
     ld   x23, 0x0000(x19)
     ld   x10, 0x00a8(x19)
-    mov  x11, x23
-    mov  x12, str_ld
+    mv x11, x23
+    la x12, str_ld
     call lbl_check
 
     lw   x23, 0x0008(x19)
-    ld   x10, 0x4090(x19)
-    mov  x11, x23
-    mov  x12, str_lw
+    ld   x10, 0x090(x19)
+    mv x11, x23
+    la x12, str_lw
     call lbl_check
 
     lwu  x23, 0x0008(x19)
     ld   x10, 0x0008(x19)
-    mov  x11, x23
-    mov  x12, str_lwu
+    mv x11, x23
+    la x12, str_lwu
     call lbl_check
 
     lh   x23, 0x0010(x19)
-    ld   x10, 0x4098(x19)
-    mov  x11, x23
-    mov  x12, str_lh
+    ld   x10, 0x098(x19)
+    mv x11, x23
+    la x12, str_lh
     call lbl_check
 
     lhu  x23, 0x0010(x19)
     ld   x10, 0x0010(x19)
-    mov  x11, x23
-    mov  x12, str_lhu
+    mv x11, x23
+    la x12, str_lhu
     call lbl_check
 
     lb   x23, 0x0018(x19)
-    ld   x10, 0x40a0(x19)
-    mov  x11, x23
-    mov  x12, str_lb
+    ld   x10, 0x0a0(x19)
+    mv x11, x23
+    la x12, str_lb
     call lbl_check
 
     lbu  x23, 0x0018(x19)
     ld   x10, 0x0018(x19)
-    mov  x11, x23
-    mov  x12, str_lbu
+    mv x11, x23
+    la x12, str_lbu
     call lbl_check
 
     # ---------------- stores ----------------
@@ -358,153 +358,153 @@ _start:
     sb   x23, 0x0038(x19)
     lbu  x23, 0x0038(x19)
     addi x10, x0, 0x42
-    mov  x11, x23
-    mov  x12, str_sb
+    mv x11, x23
+    la x12, str_sb
     call lbl_check
 
-    mov  x23, 0x4242
+    li x23, 0x4242
     sh   x23, 0x0030(x19)
     lhu  x23, 0x0030(x19)
-    ld   x10, 0x40c8(x19)
-    mov  x11, x23
-    mov  x12, str_sh
+    ld   x10, 0x0c8(x19)
+    mv x11, x23
+    la x12, str_sh
     call lbl_check
 
     addi x23, x0, 0x42
     sw   x23, 0x0028(x19)
     lwu  x23, 0x0028(x19)
     addi x10, x0, 0x42
-    mov  x11, x23
-    mov  x12, str_sw
+    mv x11, x23
+    la x12, str_sw
     call lbl_check
 
-    mov  x23, 0x123456
+    li x23, 0x123456
     sd   x23, 0x0020(x19)
     ld   x23, 0x0020(x19)
-    ld   x10, 0x40d0(x19)
-    mov  x11, x23
-    mov  x12, str_sd
+    ld   x10, 0x0d0(x19)
+    mv x11, x23
+    la x12, str_sd
     call lbl_check
 
     # ---------------- M extension ----------------
     ld   x21, 0x0060(x19)
-    mov  x22, x21
+    mv x22, x21
     mul  x23, x21, x22
     ld   x10, 0x0068(x19)
-    mov  x11, x23
-    mov  x12, str_mul
+    mv x11, x23
+    la x12, str_mul
     call lbl_check
 
-    ld   x21, 0x40c0(x19)
+    ld   x21, 0x0c0(x19)
     addi x22, x0, 2
     mulh x23, x21, x22
     addi x10, x0, -1
-    mov  x11, x23
-    mov  x12, str_mulh
+    mv x11, x23
+    la x12, str_mulh
     call lbl_check
 
     addi x21, x0, -1
     addi x22, x0, -1
     mulh x23, x21, x22
     addi x10, x0, 0
-    mov  x11, x23
-    mov  x12, str_mulhneg
+    mv x11, x23
+    la x12, str_mulhneg
     call lbl_check
 
     ld   x21, 0x00b8(x19)
-    mov  x22, x21
+    mv x22, x21
     mulhu x23, x21, x22
     ld   x10, 0x0070(x19)
-    mov  x11, x23
-    mov  x12, str_mulhu
+    mv x11, x23
+    la x12, str_mulhu
     call lbl_check
 
     addi x21, x0, -1
     ld   x22, 0x00b8(x19)
     mulhsu x23, x21, x22
     ld   x10, 0x0078(x19)
-    mov  x11, x23
-    mov  x12, str_mulhsu
+    mv x11, x23
+    la x12, str_mulhsu
     call lbl_check
 
     ld   x21, 0x00d8(x19)
     addi x22, x0, 7
     div  x23, x21, x22
     ld   x10, 0x00e0(x19)
-    mov  x11, x23
-    mov  x12, str_div
+    mv x11, x23
+    la x12, str_div
     call lbl_check
 
     ld   x21, 0x00d8(x19)
     addi x22, x0, 7
     divu x23, x21, x22
     ld   x10, 0x00e0(x19)
-    mov  x11, x23
-    mov  x12, str_divu
+    mv x11, x23
+    la x12, str_divu
     call lbl_check
 
     ld   x21, 0x00d8(x19)
     addi x22, x0, 7
     rem  x23, x21, x22
     addi x10, x0, 1
-    mov  x11, x23
-    mov  x12, str_rem
+    mv x11, x23
+    la x12, str_rem
     call lbl_check
 
     ld   x21, 0x00d8(x19)
     addi x22, x0, 7
     remu x23, x21, x22
     addi x10, x0, 1
-    mov  x11, x23
-    mov  x12, str_remu
+    mv x11, x23
+    la x12, str_remu
     call lbl_check
 
-    ld   x21, 0x40c0(x19)
+    ld   x21, 0x0c0(x19)
     addi x22, x0, -1
     div  x23, x21, x22
-    ld   x10, 0x40c0(x19)
-    mov  x11, x23
-    mov  x12, str_divoflow
+    ld   x10, 0x0c0(x19)
+    mv x11, x23
+    la x12, str_divoflow
     call lbl_check
 
     addi x21, x0, 42
     addi x22, x0, 0
     div  x23, x21, x22
-    ld   x10, 0x4080(x19)
-    mov  x11, x23
-    mov  x12, str_divzero
+    ld   x10, 0x080(x19)
+    mv x11, x23
+    la x12, str_divzero
     call lbl_check
 
     addi x21, x0, 42
     addi x22, x0, 0
     divu x23, x21, x22
-    ld   x10, 0x4088(x19)
-    mov  x11, x23
-    mov  x12, str_divuz
+    ld   x10, 0x088(x19)
+    mv x11, x23
+    la x12, str_divuz
     call lbl_check
 
     addi x21, x0, 42
     addi x22, x0, 0
     rem  x23, x21, x22
     addi x10, x0, 42
-    mov  x11, x23
-    mov  x12, str_remzero
+    mv x11, x23
+    la x12, str_remzero
     call lbl_check
 
-    ld   x21, 0x40c0(x19)
+    ld   x21, 0x0c0(x19)
     addi x22, x0, -1
     rem  x23, x21, x22
     addi x10, x0, 0
-    mov  x11, x23
-    mov  x12, str_removerflow
+    mv x11, x23
+    la x12, str_removerflow
     call lbl_check
 
     addi x21, x0, -1
     addi x22, x0, -1
     div  x23, x21, x22
     addi x10, x0, 1
-    mov  x11, x23
-    mov  x12, str_divneg
+    mv x11, x23
+    la x12, str_divneg
     call lbl_check
 
     # ---------------- fence ----------------
@@ -514,172 +514,172 @@ _start:
     # ---------------- CSR ----------------
     csrr x23, mhartid
     addi x10, x0, 0
-    mov  x11, x23
-    mov  x12, str_mhartid
+    mv x11, x23
+    la x12, str_mhartid
     call lbl_check
 
     csrr x23, misa
     addi x10, x0, 1
-    mov  x11, x23
-    mov  x12, str_misa
+    mv x11, x23
+    la x12, str_misa
     call lbl_check
 
     addi x21, x0, 123
     csrw mscratch, x21
     csrr x23, mscratch
     addi x10, x0, 123
-    mov  x11, x23
-    mov  x12, str_ms_w
+    mv x11, x23
+    la x12, str_ms_w
     call lbl_check
 
     addi x21, x0, 42
     csrrw x23, mscratch, x21
     addi x10, x0, 123
-    mov  x11, x23
-    mov  x12, str_rw1
+    mv x11, x23
+    la x12, str_rw1
     call lbl_check
     csrr x23, mscratch
     addi x10, x0, 42
-    mov  x11, x23
-    mov  x12, str_rw2
+    mv x11, x23
+    la x12, str_rw2
     call lbl_check
 
     addi x21, x0, 0x3F
     csrrc x23, mscratch, x21
     addi x10, x0, 42
-    mov  x11, x23
-    mov  x12, str_rc1
+    mv x11, x23
+    la x12, str_rc1
     call lbl_check
     csrr x23, mscratch
     addi x10, x0, 0
-    mov  x11, x23
-    mov  x12, str_rc2
+    mv x11, x23
+    la x12, str_rc2
     call lbl_check
 
     csrrsi x23, mscratch, 1
     addi x10, x0, 0
-    mov  x11, x23
-    mov  x12, str_rsi1
+    mv x11, x23
+    la x12, str_rsi1
     call lbl_check
     csrr x23, mscratch
     addi x10, x0, 1
-    mov  x11, x23
-    mov  x12, str_rsi2
+    mv x11, x23
+    la x12, str_rsi2
     call lbl_check
 
     csrrwi x23, mscratch, 0x5
     addi x10, x0, 1
-    mov  x11, x23
-    mov  x12, str_rwi1
+    mv x11, x23
+    la x12, str_rwi1
     call lbl_check
     csrr x23, mscratch
     addi x10, x0, 5
-    mov  x11, x23
-    mov  x12, str_rwi2
+    mv x11, x23
+    la x12, str_rwi2
     call lbl_check
 
     csrrci x23, mscratch, 1
     addi x10, x0, 5
-    mov  x11, x23
-    mov  x12, str_rci1
+    mv x11, x23
+    la x12, str_rci1
     call lbl_check
     csrr x23, mscratch
     addi x10, x0, 4
-    mov  x11, x23
-    mov  x12, str_rci2
+    mv x11, x23
+    la x12, str_rci2
     call lbl_check
 
     # ---------------- traps ----------------
     # ecall
-    mov  x22, x19
+    mv x22, x19
     addi x22, x22, 0x40
     lbl_ecall:
     ecall
     ld   x10, 0x0000(x22)
     addi x11, x0, 0x0B
-    mov  x12, str_ecall_c
+    la x12, str_ecall_c
     call lbl_check
     ld   x10, 0x0008(x22)
-    mov  x11, lbl_ecall
-    mov  x12, str_ecall_mepc
+    la x11, lbl_ecall
+    la x12, str_ecall_mepc
     call lbl_check
 
     # ebreak
-    mov  x22, x19
+    mv x22, x19
     addi x22, x22, 0x40
     lbl_ebreak:
     ebreak
     ld   x10, 0x0000(x22)
     addi x11, x0, 0x03
-    mov  x12, str_ebreak_c
+    la x12, str_ebreak_c
     call lbl_check
     ld   x10, 0x0008(x22)
-    mov  x11, lbl_ebreak
-    mov  x12, str_ebreak_mepc
+    la x11, lbl_ebreak
+    la x12, str_ebreak_mepc
     call lbl_check
 
     # illegal (unsupported CSR 0x000)
-    mov  x22, x19
+    mv x22, x19
     addi x22, x22, 0x40
     lbl_illegal:
     csrr x23, 0x000
     ld   x10, 0x0000(x22)
     addi x11, x0, 0x02
-    mov  x12, str_illegal_c
+    la x12, str_illegal_c
     call lbl_check
     ld   x10, 0x0008(x22)
-    mov  x11, lbl_illegal
-    mov  x12, str_illegal_mepc
+    la x11, lbl_illegal
+    la x12, str_illegal_mepc
     call lbl_check
 
     # AMO trap (LR.W is decoded but not executed -> illegal)
-    mov  x22, x19
+    mv x22, x19
     addi x22, x22, 0x40
     lbl_amo:
-    .inst 0x0000102f
+    .word 0x0000102f
     ld   x10, 0x0000(x22)
     addi x11, x0, 0x02
-    mov  x12, str_amo_c
+    la x12, str_amo_c
     call lbl_check
     ld   x10, 0x0008(x22)
-    mov  x11, lbl_amo
-    mov  x12, str_amo_mepc
+    la x11, lbl_amo
+    la x12, str_amo_mepc
     call lbl_check
 
     # misaligned load
-    mov  x22, x19
+    mv x22, x19
     addi x22, x22, 0x40
     lbl_misalign_load:
     ld   x23, 0x0006(x19)
     ld   x10, 0x0000(x22)
     addi x11, x0, 0x04
-    mov  x12, str_misload_c
+    la x12, str_misload_c
     call lbl_check
     ld   x10, 0x0008(x22)
-    mov  x11, lbl_misalign_load
-    mov  x12, str_misload_mepc
+    la x11, lbl_misalign_load
+    la x12, str_misload_mepc
     call lbl_check
 
     # misaligned store
-    mov  x22, x19
+    mv x22, x19
     addi x22, x22, 0x40
     lbl_misalign_store:
     sd   x23, 0x0006(x19)
     ld   x10, 0x0000(x22)
     addi x11, x0, 0x06
-    mov  x12, str_misstore_c
+    la x12, str_misstore_c
     call lbl_check
     ld   x10, 0x0008(x22)
-    mov  x11, lbl_misalign_store
-    mov  x12, str_misstore_mepc
+    la x11, lbl_misalign_store
+    la x12, str_misstore_mepc
     call lbl_check
 
     # timer (MT IRQ via wfi)
-    mov  x22, x19
+    mv x22, x19
     addi x22, x22, 0x40
-    csrr x10, mtime
+    csrr x10, 0xBDF
     addi x10, x10, 0x80
-    csrw mtimecmp, x10
+    csrw 0x4D0, x10
     csrr x10, mie
     addi x10, x10, 0x80
     csrw mie, x10
@@ -690,21 +690,21 @@ _start:
     wfi
     ld   x10, 0x0010(x22)
     ld   x11, 0x0000(x22)
-    mov  x12, str_timer_c
+    la x12, str_timer_c
     call lbl_check
 
     # ---------------- summary ----------------
-    mov  x10, str_summary
+    la x10, str_summary
     call lbl_puts
-    mov  x10, x30
+    mv x10, x30
     call lbl_hex
-    mov  x10, str_fails
+    la x10, str_fails
     call lbl_puts
-    mov  x10, x31
+    mv x10, x31
     call lbl_hex
-    mov  x10, str_nl
+    la x10, str_nl
     call lbl_puts
-    mov  x10, str_done
+    la x10, str_done
     call lbl_puts
 
     # LED loop (phase 6)
@@ -718,8 +718,8 @@ _start:
 # lbl_puts: x10 = pointer to NUL-terminated string, prints to UART
 # Clobbers x11-x13. Preserves x10/x16/x18/x19/x21/x22/x23/x30/x31.
 lbl_puts:
-    mov  x15, x1          # save ra (nested callers must not see a clobbered x1)
-    mov  x11, x10
+    mv x15, x1  # save ra (nested callers must not see a clobbered x1)
+    mv x11, x10
 lbl_puts_loop:
     lb   x12, 0(x11)
     beq  x12, x0, lbl_puts_done
@@ -731,13 +731,13 @@ lbl_puts_wait:
     addi x11, x11, 1
     j    lbl_puts_loop
 lbl_puts_done:
-    mov  x1, x15          # restore ra
+    mv x1, x15  # restore ra
     ret
 
 # lbl_hex: x10 = 64-bit value, prints 16 hex digits MSB first
 # Clobbers x11/x13/x24/x25/x27. Preserves x10/x12/x16/x18/x19/x21/x22/x23/x30/x31.
 lbl_hex:
-    mov  x27, x10
+    mv x27, x10
     addi x13, x0, 15
 lbl_hex_loop:
     slli x25, x13, 2
@@ -750,57 +750,57 @@ lbl_hex_loop:
 lbl_hex_dec:
     addi x25, x25, 48
 lbl_hex_emit:
-    mov  x10, x25
+    mv x10, x25
     lw   x11, 0x08(x18)
     andi x11, x11, 1
     beq  x11, x0, lbl_hex_emit
     sb   x10, 0(x18)
     addi x13, x13, -1
     bge  x13, x0, lbl_hex_loop
-    mov  x10, x27
+    mv x10, x27
     ret
 
 # lbl_check: x10 = expected, x11 = actual, x12 = name ptr.
 # Prints PASS/FAIL; increments x30 or x31. Restores x10/x11/x12 on return.
 # Clobbers x13/x14/x17/x20/x24.
 lbl_check:
-    mov  x26, x1          # save outer ra (nested calls clobber x1)
-    mov  x20, x11
-    mov  x17, x10
-    mov  x14, x12
+    mv x26, x1  # save outer ra (nested calls clobber x1)
+    mv x20, x11
+    mv x17, x10
+    mv x14, x12
     sub  x24, x10, x11
     bne  x24, x0, lbl_check_fail
-    mov  x10, str_pass
+    la x10, str_pass
     call lbl_puts
-    mov  x10, x14
+    mv x10, x14
     call lbl_puts
-    mov  x10, str_nl
+    la x10, str_nl
     call lbl_puts
     addi x30, x30, 1
     j    lbl_check_done
 
 lbl_check_fail:
-    mov  x10, str_fail
+    la x10, str_fail
     call lbl_puts
-    mov  x10, x14
+    mv x10, x14
     call lbl_puts
-    mov  x10, str_exp
+    la x10, str_exp
     call lbl_puts
-    mov  x10, x17
+    mv x10, x17
     call lbl_hex
-    mov  x10, str_got
+    la x10, str_got
     call lbl_puts
-    mov  x10, x20
+    mv x10, x20
     call lbl_hex
-    mov  x10, str_nl
+    la x10, str_nl
     call lbl_puts
     addi x31, x31, 1
 
 lbl_check_done:
-    mov  x1, x26          # restore outer ra
-    mov  x10, x17
-    mov  x11, x20
-    mov  x12, x14
+    mv x1, x26  # restore outer ra
+    mv x10, x17
+    mv x11, x20
+    mv x12, x14
     ret
 
 # lbl_trap_entry: stores mcause/mepc at x22, mepc += 4, clears MTIE, mret.

@@ -34,37 +34,37 @@ _start:
     lui  x19, 0x40006      # MAC base  0x40006000
 
     # greeting (proving the core runs and UART works)
-    mov  x10, str_greeting
+    la x10, str_greeting
     call lbl_puts
 
     # enable the MAC (CONTROL): bit1 MAC_EN | bit2 RX_EN | bit3 TX_EN = 0x0E
     # (bit0 PHY reset pulse and bit4 sticky-clear are left 0)
-    mov  x11, 0x0E
+    li x11, 0x0E
     sd   x11, 0x000(x19)
 
     # settle: let the boot-time PHY reset (~100 us) settle before polling
-    mov  x12, 1000
+    li x12, 1000
 lbl_settle:
     addi x12, x12, -1
     bne  x12, x0, lbl_settle
 
     # poll STATUS bit0 (CRS) for up to 1000 iterations
-    mov  x12, 1000
+    li x12, 1000
 lbl_poll_status:
     lw   x13, 0x004(x19)   # STATUS read
     andi x13, x13, 1       # bit0 = CRS (link)
     bne  x13, x0, lbl_link_up
     addi x12, x12, -1
     bne  x12, x0, lbl_poll_status
-    mov  x10, str_link_down
+    la x10, str_link_down
     call lbl_puts
     j    lbl_loop
 lbl_link_up:
-    mov  x10, str_link_up
+    la x10, str_link_up
     call lbl_puts
 
     # Phase 9 (Ethernet MAC) = 0b1001 -> LED0 and LED3 on
-    mov  x11, 0x09
+    li x11, 0x09
 
 lbl_loop:
     sd   x11, 0x00(x16)
@@ -75,7 +75,7 @@ lbl_loop:
 # Clobbers x11-x13.
 # -----------------------------------------------------------------------------
 lbl_puts:
-    mov  x11, x10
+    mv x11, x10
 lbl_puts_loop:
     lb   x12, 0(x11)
     beq  x12, x0, lbl_puts_done

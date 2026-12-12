@@ -31,38 +31,38 @@ _start:
     lui  x19, 0x40006      # MAC base  0x40006000
 
     # greeting (proving the core runs and UART works)
-    mov  x10, str_greeting
+    la x10, str_greeting
     call lbl_puts
 
     # enable the MAC (CONTROL): bit1 MAC_EN | bit2 RX_EN | bit3 TX_EN = 0x0E
     # (bit0 PHY reset pulse and bit4 sticky-clear are left 0)
-    mov  x11, 0x0E
+    li x11, 0x0E
     sd   x11, 0x000(x19)
 
     # ---- time-based link poll ------------------------------------------------
     # mtime free-runs at the 50 MHz core clock (1 tick = 20 ns). The PHY needs
     # ~1-2 s to auto-negotiate after its 100 us boot reset, so poll STATUS bit0
     # (CRS) until it asserts OR a ~5 s deadline (250,000,000 ticks) expires.
-    csrr x21, mtime            # x21 = start tick
-    mov  x22, 250000000        # x22 = 5 s worth of ticks
+    csrr x21, 0xBDF            # x21 = start tick
+    li x22, 250000000  # x22 = 5 s worth of ticks
     add  x22, x21, x22         # x22 = deadline tick
 lbl_poll:
     lw   x13, 0x004(x19)       # STATUS read
     andi x13, x13, 1           # bit0 = CRS (link)
     bne  x13, x0, lbl_link_up
-    csrr x13, mtime
+    csrr x13, 0xBDF
     blt  x13, x22, lbl_poll    # not yet past deadline -> keep polling
     # timeout: no link within 5 s
-    mov  x10, str_link_down
+    la x10, str_link_down
     call lbl_puts
     j    lbl_led
 lbl_link_up:
-    mov  x10, str_link_up
+    la x10, str_link_up
     call lbl_puts
 
 lbl_led:
     # Phase 9 (Ethernet MAC) = 0b1001 -> LED0 and LED3 on
-    mov  x11, 0x09
+    li x11, 0x09
 lbl_loop:
     sd   x11, 0x00(x16)
     j    lbl_loop
@@ -72,7 +72,7 @@ lbl_loop:
 # Clobbers x11-x13.
 # -----------------------------------------------------------------------------
 lbl_puts:
-    mov  x11, x10
+    mv x11, x10
 lbl_puts_loop:
     lb   x12, 0(x11)
     beq  x12, x0, lbl_puts_done

@@ -34,10 +34,10 @@ _start:
     lui  x19, 0x40004     # XADC base 0x40004000
     lui  x16, 0x40002     # GPIO base 0x40002000
     lui  x17, 0x1         # BLINK base 0x1000 (zero-initialized in BRAM)
-    mov  x20, 0x200000    # period = 2^21 cycles
+    li x20, 0x200000  # period = 2^21 cycles
 
     # install the trap vector
-    mov  x11, lbl_isr_entry
+    la x11, lbl_isr_entry
     csrw mtvec, x11
 
     # enable the machine timer interrupt (MTIE = bit 7 of mie). MIE stays
@@ -48,40 +48,40 @@ _start:
     csrw mie, x10
 
     # --- print greeting + self-tests ---------------------------------------
-    mov  x10, str_greeting
+    la x10, str_greeting
     call lbl_puts
 
-    mov  x10, str_mul
+    la x10, str_mul
     call lbl_puts
-    mov  x11, 1000
-    mov  x12, 300
+    li x11, 1000
+    li x12, 300
     mul  x10, x11, x12
     call lbl_print_dec
-    mov  x10, str_newline
+    la x10, str_newline
     call lbl_puts
 
-    mov  x10, str_div
+    la x10, str_div
     call lbl_puts
-    mov  x11, 0xFFFFF
-    mov  x12, 0x123
+    li x11, 0xFFFFF
+    li x12, 0x123
     div  x10, x11, x12
     call lbl_print_dec
-    mov  x10, str_newline
+    la x10, str_newline
     call lbl_puts
 
-    mov  x10, str_rem
+    la x10, str_rem
     call lbl_puts
-    mov  x11, 0x100000
-    mov  x12, 0x7
+    li x11, 0x100000
+    li x12, 0x7
     rem  x10, x11, x12
     call lbl_print_dec
-    mov  x10, str_newline
+    la x10, str_newline
     call lbl_puts
 
     # XADC temperature channel (channel 0 -> CTRL 0b1)
-    mov  x10, str_temp
+    la x10, str_temp
     call lbl_puts
-    mov  x11, 1
+    li x11, 1
     sd   x11, 0x08(x19)     # XADC CTRL (start, channel 0)
 lbl_wait_temp:
     lw   x13, 0x04(x19)     # XADC STATUS
@@ -90,13 +90,13 @@ lbl_wait_temp:
     ld   x10, 0x00(x19)     # XADC DATA (bits[16:5] = sample)
     srli x10, x10, 5
     call lbl_print_dec
-    mov  x10, str_newline
+    la x10, str_newline
     call lbl_puts
 
     # XADC VCCINT channel (channel 1 -> CTRL 0b11)
-    mov  x10, str_vccint
+    la x10, str_vccint
     call lbl_puts
-    mov  x11, 3
+    li x11, 3
     sd   x11, 0x08(x19)     # XADC CTRL (start, channel 1)
 lbl_wait_vccint:
     lw   x13, 0x04(x19)     # XADC STATUS
@@ -105,13 +105,13 @@ lbl_wait_vccint:
     ld   x10, 0x00(x19)     # XADC DATA
     srli x10, x10, 5
     call lbl_print_dec
-    mov  x10, str_newline
+    la x10, str_newline
     call lbl_puts
 
     # --- arm the timer and enable interrupts --------------------------------
-    csrr x10, mtime
+    csrr x10, 0xBDF
     add  x10, x10, x20       # mtime + PERIOD
-    csrw mtimecmp, x10
+    csrw 0x4D0, x10
 
     csrr x10, mstatus
     addi x10, x10, 0x08      # MIE = bit 3
@@ -140,9 +140,9 @@ lbl_isr_entry:
     or   x12, x10, x12
     sd   x12, 0x00(x16)      # LED_OUT
 
-    csrr x10, mtime
+    csrr x10, 0xBDF
     add  x10, x10, x20
-    csrw mtimecmp, x10
+    csrw 0x4D0, x10
 
     mret
 
@@ -153,7 +153,7 @@ lbl_isr_entry:
 # puts: x10 = pointer to NUL-terminated string, prints to UART.
 # Clobbers x11-x13.
 lbl_puts:
-    mov  x11, x10
+    mv x11, x10
 lbl_puts_loop:
     lb   x12, 0(x11)
     beq  x12, x0, lbl_puts_done
@@ -170,10 +170,10 @@ lbl_puts_done:
 # print_dec: x10 = unsigned 32-bit value, prints as decimal.
 # Clobbers x11-x15. Buffer at 0x0800 (BRAM), MSB-first.
 lbl_print_dec:
-    mov  x14, x10           # value copy
-    mov  x13, 10            # divisor
-    mov  x12, 0x0800        # cursor (buffer start)
-    mov  x11, x12           # start backup
+    mv x14, x10  # value copy
+    li x13, 10  # divisor
+    li x12, 0x0800  # cursor (buffer start)
+    mv x11, x12  # start backup
     beq  x14, x0, lbl_print_zero
 lbl_pd_loop:
     rem  x15, x14, x13

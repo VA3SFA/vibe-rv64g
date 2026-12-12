@@ -70,52 +70,53 @@ _start:
     lui  x18, 0x40000            # UART  0x40000000
     lui  x19, 0x40006            # MAC   0x40006000
     lui  x20, 0x40002            # GPIO  0x40002000
-    mov  x2, stack_base
-    mov  x6, rxbuf
-    mov  x7, txbuf
+    la x2, stack_base
+    la x6, rxbuf
+    la x7, txbuf
 
-    mov  x10, 0x09
+    li x10, 0x09
     sd   x10, 0x00(x20)          # LED phase code 0x09 (Phase 9)
 
-    mov  x10, str_greet
+    la x10, str_greet
     call lbl_puts
 
-    mov  x10, 0x0E               # CONTROL: MAC_EN|RX_EN|TX_EN (bit0 PHY-rst = 0)
+    li x10, 0x0E  # CONTROL: MAC_EN|RX_EN|TX_EN (bit0 PHY-rst = 0)
     sd   x10, 0x000(x19)
-    li   x5, 10000000 phy_stabilize
+    li   x5, 10000000
+phy_stabilize:
     addi x5, x5, -1
     bnez x5, phy_stabilize
 
 # --- link poll (1 s deadline, retry forever) --------------------------------
 lbl_linkretry:
-    csrr x21, mtime
-    mov  x22, 50000000           # 1 s @ 50 MHz
+    csrr x21, 0xBDF
+    li x22, 50000000  # 1 s @ 50 MHz
     add  x22, x21, x22
 lbl_linkpoll:
     lw   x13, 0x004(x19)         # STATUS
     andi x13, x13, 1             # bit0 CRS
     bne  x13, x0, lbl_linkup
-    csrr x13, mtime
+    csrr x13, 0xBDF
     blt  x13, x22, lbl_linkpoll
-    mov  x10, str_linkdown
+    la x10, str_linkdown
     call lbl_puts
     j    lbl_linkretry
 lbl_linkup:
-    mov  x10, str_linkup
+    la x10, str_linkup
     call lbl_puts
 
 # --- DHCP DISCOVER (3 attempts, each polls up to 10 x 1 s for an OFFER) -----
     addi x31, x0, 3              # DISCOVER send attempts
 lbl_disc_try:
-    mov  x21, dhcp_disc_frame
-    mov  x22, 296
+    la x21, dhcp_disc_frame
+    li x22, 296
     call lbl_txframe
     addi x30, x0, 10             # poll counter: 10 x 1 s per attempt
 lbl_disc_poll:
-    mov  x23, 50000000           # 1 s
+    li x23, 50000000  # 1 s
     call lbl_waitframe
     beq  x22, x0, lbl_disc_poll_next   # timeout: poll again
-    mov  x28, 2                  # expect OFFER
+    li x28, 2  # expect OFFER
     call lbl_parse_dhcp
     bne  x29, x0, lbl_dhcp_ok    # valid OFFER
 lbl_disc_poll_next:
@@ -123,24 +124,24 @@ lbl_disc_poll_next:
     bne  x30, x0, lbl_disc_poll
     addi x31, x31, -1
     bne  x31, x0, lbl_disc_try   # no OFFER: resend DISCOVER
-    mov  x10, str_dhcpto
+    la x10, str_dhcpto
     call lbl_puts
     j    lbl_end
 lbl_dhcp_ok:
-    mov  x10, str_ip
+    la x10, str_ip
     call lbl_puts
-    mov  x10, var_myip
+    la x10, var_myip
     call lbl_putip
-    mov  x10, str_newline
+    la x10, str_newline
     call lbl_puts
 
 # --- DHCP REQUEST (patch opt50/opt54, recompute cksum+FCS) ------------------
-    mov  x10, dhcp_req_frame
-    mov  x11, txbuf
+    la x10, dhcp_req_frame
+    la x11, txbuf
     addi x12, x0, 312
     call lbl_memcpy
-    mov  x21, var_myip           # opt50 value @287..290 <- yiaddr
-    mov  x22, txbuf
+    la x21, var_myip  # opt50 value @287..290 <- yiaddr
+    la x22, txbuf
     addi x22, x22, 287
     lbu  x13, 0(x21)
     sb   x13, 0(x22)
@@ -150,8 +151,8 @@ lbl_dhcp_ok:
     sb   x13, 2(x22)
     lbu  x13, 3(x21)
     sb   x13, 3(x22)
-    mov  x21, var_srvip          # opt54 value @293..296 <- server id
-    mov  x22, txbuf
+    la x21, var_srvip  # opt54 value @293..296 <- server id
+    la x22, txbuf
     addi x22, x22, 293
     lbu  x13, 0(x21)
     sb   x13, 0(x22)
@@ -161,39 +162,39 @@ lbl_dhcp_ok:
     sb   x13, 2(x22)
     lbu  x13, 3(x21)
     sb   x13, 3(x22)
-    mov  x21, txbuf
+    la x21, txbuf
     call lbl_ipcksum
-    mov  x22, 312
+    li x22, 312
     call lbl_fcs
-    mov  x21, txbuf
-    mov  x22, 312
+    la x21, txbuf
+    li x22, 312
     call lbl_txframe
     addi x30, x0, 10             # poll counter: 10 x 1 s for the ACK
 lbl_ack_poll:
-    mov  x23, 50000000           # 1 s
+    li x23, 50000000  # 1 s
     call lbl_waitframe
     beq  x22, x0, lbl_ack_poll_next
-    mov  x28, 5                  # expect ACK
+    li x28, 5  # expect ACK
     call lbl_parse_dhcp
     bne  x29, x0, lbl_target     # valid ACK
 lbl_ack_poll_next:
     addi x30, x30, -1
     bne  x30, x0, lbl_ack_poll
-    mov  x10, str_dhcpnak
+    la x10, str_dhcpnak
     call lbl_puts
     j    lbl_end
 
 # --- ping target: router (opt 3) if present, else server id -----------------
 lbl_target:
-    mov  x12, var_routerok
+    la x12, var_routerok
     lbu  x13, 0(x12)
     bne  x13, x0, lbl_target_router
-    mov  x21, var_srvip
-    mov  x22, var_target
+    la x21, var_srvip
+    la x22, var_target
     j    lbl_target_copy
 lbl_target_router:
-    mov  x21, var_router
-    mov  x22, var_target
+    la x21, var_router
+    la x22, var_target
 lbl_target_copy:
     lbu  x13, 0(x21)
     sb   x13, 0(x22)
@@ -203,22 +204,22 @@ lbl_target_copy:
     sb   x13, 2(x22)
     lbu  x13, 3(x21)
     sb   x13, 3(x22)
-    mov  x10, str_arphdr
+    la x10, str_arphdr
     call lbl_puts
-    mov  x10, var_target
+    la x10, var_target
     call lbl_putip
-    mov  x10, str_newline
+    la x10, str_newline
     call lbl_puts
 
 # --- ARP (3 attempts x 2 s): resolve var_target -> var_peermac --------------
     addi x29, x0, 3
 lbl_arp_send:
-    mov  x10, arp_frame
-    mov  x11, txbuf
+    la x10, arp_frame
+    la x11, txbuf
     addi x12, x0, 64
     call lbl_memcpy
-    mov  x21, var_myip           # spa @28..31 <- my IP (template sha = our MAC)
-    mov  x22, txbuf
+    la x21, var_myip  # spa @28..31 <- my IP (template sha = our MAC)
+    la x22, txbuf
     addi x22, x22, 28
     lbu  x13, 0(x21)
     sb   x13, 0(x22)
@@ -228,8 +229,8 @@ lbl_arp_send:
     sb   x13, 2(x22)
     lbu  x13, 3(x21)
     sb   x13, 3(x22)
-    mov  x21, var_target         # tpa @38..41 <- target
-    mov  x22, txbuf
+    la x21, var_target  # tpa @38..41 <- target
+    la x22, txbuf
     addi x22, x22, 38
     lbu  x13, 0(x21)
     sb   x13, 0(x22)
@@ -239,13 +240,13 @@ lbl_arp_send:
     sb   x13, 2(x22)
     lbu  x13, 3(x21)
     sb   x13, 3(x22)
-    mov  x21, txbuf
-    mov  x22, 64
+    la x21, txbuf
+    li x22, 64
     call lbl_fcs
-    mov  x21, txbuf
-    mov  x22, 64
+    la x21, txbuf
+    li x22, 64
     call lbl_txframe
-    mov  x23, 100000000          # 2 s
+    li x23, 100000000  # 2 s
     call lbl_waitframe
     beq  x22, x0, lbl_arp_next
     lbu  x13, 12(x6)             # ethertype hi = 0x08
@@ -260,7 +261,7 @@ lbl_arp_send:
     addi x14, x0, 2
     bne  x13, x14, lbl_arp_next
     addi x21, x6, 38             # tpa @38..41 == var_target ?
-    mov  x22, var_target
+    la x22, var_target
     lbu  x13, 0(x21)
     lbu  x14, 0(x22)
     bne  x13, x14, lbl_arp_next
@@ -274,7 +275,7 @@ lbl_arp_send:
     lbu  x14, 3(x22)
     bne  x13, x14, lbl_arp_next
     addi x21, x6, 22             # match: sha @22..27 -> var_peermac
-    mov  x22, var_peermac
+    la x22, var_peermac
     lbu  x13, 0(x21)
     sb   x13, 0(x22)
     lbu  x13, 1(x21)
@@ -287,34 +288,34 @@ lbl_arp_send:
     sb   x13, 4(x22)
     lbu  x13, 5(x21)
     sb   x13, 5(x22)
-    mov  x10, str_arpok
+    la x10, str_arpok
     call lbl_puts
-    mov  x10, var_peermac
+    la x10, var_peermac
     addi x11, x0, 6
     call lbl_puthexn
-    mov  x10, str_newline
+    la x10, str_newline
     call lbl_puts
     j    lbl_ping
 lbl_arp_next:
     addi x29, x29, -1
     bne  x29, x0, lbl_arp_send
-    mov  x10, str_arpto
+    la x10, str_arpto
     call lbl_puts
     j    lbl_end
 
 # --- ICMP ping: 3 echoes (seq via var_seq), 1 s each ------------------------
 lbl_ping:
-    mov  x10, str_pinghdr
+    la x10, str_pinghdr
     call lbl_puts
     addi x29, x0, 0              # reply count
     addi x31, x0, 3              # attempts left
 lbl_ping_loop:
-    mov  x10, ping_frame
-    mov  x11, txbuf
+    la x10, ping_frame
+    la x11, txbuf
     addi x12, x0, 64
     call lbl_memcpy
-    mov  x21, var_peermac        # eth_dst @0..5
-    mov  x22, txbuf
+    la x21, var_peermac  # eth_dst @0..5
+    la x22, txbuf
     lbu  x13, 0(x21)
     sb   x13, 0(x22)
     lbu  x13, 1(x21)
@@ -327,8 +328,8 @@ lbl_ping_loop:
     sb   x13, 4(x22)
     lbu  x13, 5(x21)
     sb   x13, 5(x22)
-    mov  x21, var_myip           # ip_src @26..29
-    mov  x22, txbuf
+    la x21, var_myip  # ip_src @26..29
+    la x22, txbuf
     addi x22, x22, 26
     lbu  x13, 0(x21)
     sb   x13, 0(x22)
@@ -338,8 +339,8 @@ lbl_ping_loop:
     sb   x13, 2(x22)
     lbu  x13, 3(x21)
     sb   x13, 3(x22)
-    mov  x21, var_target         # ip_dst @30..33
-    mov  x22, txbuf
+    la x21, var_target  # ip_dst @30..33
+    la x22, txbuf
     addi x22, x22, 30
     lbu  x13, 0(x21)
     sb   x13, 0(x22)
@@ -349,34 +350,34 @@ lbl_ping_loop:
     sb   x13, 2(x22)
     lbu  x13, 3(x21)
     sb   x13, 3(x22)
-    mov  x12, var_seq            # icmp seq @40..41 (BE; high byte 0)
-    mov  x22, txbuf
+    la x12, var_seq  # icmp seq @40..41 (BE; high byte 0)
+    la x22, txbuf
     addi x22, x22, 40
     lbu  x13, 0(x12)
     sb   x0, 0(x22)
     sb   x13, 1(x22)
-    mov  x22, txbuf              # ICMP cksum: zero @36..37, sum @34..49 (16 B)
+    la x22, txbuf  # ICMP cksum: zero @36..37, sum @34..49 (16 B)
     addi x22, x22, 36
     sb   x0, 0(x22)
     sb   x0, 1(x22)
-    mov  x24, txbuf
+    la x24, txbuf
     addi x24, x24, 34
     addi x25, x0, 16
     call lbl_cksum16             # out x26
-    mov  x22, txbuf
+    la x22, txbuf
     addi x22, x22, 36
     srli x13, x26, 8
     sb   x13, 0(x22)
     andi x13, x26, 0xFF
     sb   x13, 1(x22)
-    mov  x21, txbuf              # IP cksum + FCS, then send
+    la x21, txbuf  # IP cksum + FCS, then send
     call lbl_ipcksum
-    mov  x22, 64
+    li x22, 64
     call lbl_fcs
-    mov  x21, txbuf
-    mov  x22, 64
+    la x21, txbuf
+    li x22, 64
     call lbl_txframe
-    mov  x23, 50000000           # 1 s
+    li x23, 50000000  # 1 s
     call lbl_waitframe
     beq  x22, x0, lbl_ping_next
     lbu  x13, 12(x6)             # ethertype hi = 0x08
@@ -396,25 +397,25 @@ lbl_ping_loop:
     addi x14, x0, 0x34
     bne  x13, x14, lbl_ping_next
     addi x21, x6, 41             # seq @41 == var_seq ?
-    mov  x12, var_seq
+    la x12, var_seq
     lbu  x13, 0(x12)
     lbu  x14, 0(x21)
     bne  x13, x14, lbl_ping_next
     addi x29, x29, 1
 lbl_ping_next:
-    mov  x12, var_seq            # seq++ for next echo
+    la x12, var_seq  # seq++ for next echo
     lbu  x13, 0(x12)
     addi x13, x13, 1
     sb   x13, 0(x12)
     addi x31, x31, -1
     bne  x31, x0, lbl_ping_loop
-    mov  x10, str_replies
+    la x10, str_replies
     call lbl_puts
-    mov  x10, x29
+    mv x10, x29
     call lbl_putdec
-    mov  x10, str_of3
+    la x10, str_of3
     call lbl_puts
-    mov  x10, str_done
+    la x10, str_done
     call lbl_puts
 
 lbl_end:
@@ -578,7 +579,9 @@ lbl_mc_d:
 # lbl_txframe: x21=frame(8-align), x22=len(mult of 8). Clear TX_DONE, push 8B/burst,
 # wait TX_DONE. Leaf; clobbers x13,x14,x15.
 lbl_txframe:
-    sd   x0, 0xF00(x19)         # TX_START: clear TX_DONE sticky BEFORE pushing
+    lui   x15, 0x40007        # 0x40007 << 12 = 0x40007000
+    addi  x15, x15, -0x100    # 0x40007000 - 0x100 = 0x40006F00 (MAC + 0xF00)
+    sd    x0, 0x00(x15)       # TX_START: clear TX_DONE sticky BEFORE pushing
     addi x15, x0, 0
 lbl_tx_l:
     beq  x15, x22, lbl_tx_w
@@ -597,22 +600,22 @@ lbl_tx_w:
 # latch), read RX_LEN, clamp to 1 KiB, drain into rxbuf. out x22=len (0=timeout).
 # Leaf; clobbers x13,x14,x15,x21,x22,x23.
 lbl_waitframe:
-    csrr x21, mtime
+    csrr x21, 0xBDF
     add  x23, x21, x23          # deadline
 lbl_wf_poll:
     lw   x13, 0x004(x19)        # STATUS
     andi x13, x13, 2            # bit1 RX_VALID
     bne  x13, x0, lbl_wf_got
-    csrr x13, mtime
+    csrr x13, 0xBDF
     blt  x13, x23, lbl_wf_poll
     addi x22, x0, 0             # timeout
     ret
 lbl_wf_got:
-    csrr x21, mtime
-    mov  x13, 50000             # 1 ms settle @ 50 MHz
+    csrr x21, 0xBDF
+    li x13, 50000  # 1 ms settle @ 50 MHz
     add  x13, x21, x13
 lbl_wf_settle:
-    csrr x14, mtime
+    csrr x14, 0xBDF
     blt  x14, x13, lbl_wf_settle
     lw   x22, 0x008(x19)        # RX_LEN (incl FCS)
     addi x13, x0, 1024
@@ -659,7 +662,7 @@ lbl_ck_fold:
     slli x14, x23, 48
     srli x14, x14, 48           # sum & 0xFFFF
     add  x14, x14, x13
-    mov  x23, x14
+    mv x23, x14
     j    lbl_ck_fold
 lbl_ck_done:
     xori x26, x23, -1           # complement
@@ -689,9 +692,9 @@ lbl_ipcksum:
 # 0xFFFFFFFF) over len-4 bytes, stored little-endian in the last 4 bytes.
 # Leaf; clobbers x8,x13,x23..x26,x28.
 lbl_fcs:
-    mov  x13, fcs_init
+    la x13, fcs_init
     lwu  x8, 0(x13)             # crc = 0xFFFFFFFF
-    mov  x13, fcs_poly
+    la x13, fcs_poly
     lwu  x28, 0(x13)            # poly = 0xEDB88320
     addi x22, x22, -4           # bytes to CRC = len - 4
     addi x25, x0, 0             # byte index
@@ -708,7 +711,7 @@ lbl_fcs_bit:
     beq  x13, x0, lbl_fcs_sh
     xor  x23, x23, x28          # (crc>>1) ^ poly
 lbl_fcs_sh:
-    mov  x8, x23
+    mv x8, x23
     addi x26, x26, -1
     j    lbl_fcs_bit
 lbl_fcs_bn:
@@ -773,7 +776,7 @@ lbl_parse_dhcp:
     addi x14, x0, 0xCC
     bne  x13, x14, lbl_pd_reject
     addi x21, x6, 58                  # yiaddr @58..61 -> var_myip
-    mov  x22, var_myip
+    la x22, var_myip
     lbu  x13, 0(x21)
     sb   x13, 0(x22)
     lbu  x13, 1(x21)
@@ -806,7 +809,7 @@ lbl_pd_o53:
     j    lbl_pd_next
 lbl_pd_o54:
     addi x21, x10, 2                  # server id -> var_srvip
-    mov  x22, var_srvip
+    la x22, var_srvip
     lbu  x12, 0(x21)
     sb   x12, 0(x22)
     lbu  x12, 1(x21)
@@ -818,7 +821,7 @@ lbl_pd_o54:
     j    lbl_pd_next
 lbl_pd_o3:
     addi x21, x10, 2                  # router -> var_router (+ ok flag)
-    mov  x22, var_router
+    la x22, var_router
     lbu  x12, 0(x21)
     sb   x12, 0(x22)
     lbu  x12, 1(x21)
@@ -827,7 +830,7 @@ lbl_pd_o3:
     sb   x12, 2(x22)
     lbu  x12, 3(x21)
     sb   x12, 3(x22)
-    mov  x22, var_routerok
+    la x22, var_routerok
     addi x12, x0, 1
     sb   x12, 0(x22)
     j    lbl_pd_next

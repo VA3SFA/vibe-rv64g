@@ -26,17 +26,22 @@ _start:
     # ---- Set up stack pointer (0x7800) ----
     # eth_net.s uses: mov x2, stack_base
     # The assembler resolves 'stack_base' label address via auipc+addi
-    mov    x2, stack_base    # x2 = stack_base (0x7800)
+    la x2, stack_base  # x2 = stack_base (0x7800)
+
+    # TX_START is at MAC + 0xF00 = 0x40006F00; 0xF00 does not fit imm-12,
+    # so compute the absolute address once (pc-independent lui+addi):
+    lui    x14, 0x40007     # 0x40007 << 12 = 0x40007000
+    addi   x14, x14, -0x100  # 0x40007000 - 0x100 = 0x40006F00 (TX_START)
 
     # ---- Set x6 = rxbuf, x7 = txbuf (firmware convention) ----
     # rxbuf and txbuf must be defined as labels in the data section
-    mov    x6, rxbuf         # x6 = rxbuf address
-    mov    x7, txbuf         # x7 = txbuf address
+    la x6, rxbuf  # x6 = rxbuf address
+    la x7, txbuf  # x7 = txbuf address
 
     # ---- 1. DDR3L MMIO Test ----
     # Output: "DDR3L INIT\n"
     # mov x10, msg_ddr3l_init; call lbl_puts
-    mov    x10, msg_ddr3l_init
+    la x10, msg_ddr3l_init
     call   lbl_puts
 
     # Write CMD_NOP (0x0) to command register at offset 0x00
@@ -65,7 +70,7 @@ _start:
 
     # ---- Poll until busy flag (bit 0) is set ----
     # Poll timeout value (1000000)
-    mov    x11, 1000000      # poll timeout (auipc+addi form)
+    li x11, 1000000  # poll timeout (auipc+addi form)
 
 poll_ddr3l_busy:
     ld     x10, 0x00(x21)    # Read status
@@ -107,7 +112,7 @@ ddr3l_ready:
 
     # ---- 2. Ethernet MAC Test ----
     # Output: "ETH MAC ENABLE\n"
-    mov    x10, msg_eth_enable
+    la x10, msg_eth_enable
     call   lbl_puts
 
     # Read MAC STATUS register (offset 0x004)
@@ -120,9 +125,9 @@ ddr3l_ready:
 
     # ---- Wait stabilization using software loop (200ms @ 50MHz) ----
     # Nested loop: outer 100 * inner 100000 = 10M ticks = 200ms at 50MHz
-    mov    x15, 100          # Outer loop counter
+    li x15, 100  # Outer loop counter
 dw_outer:
-    mov    x16, 100000       # Inner loop counter
+    li x16, 100000  # Inner loop counter
 dw_inner:
     addi   x16, x16, -1      # Decrement inner counter
     bne    x16, x0, dw_inner  # If inner != 0, continue
@@ -138,13 +143,13 @@ dw_inner:
 
 link_up:
     # CRS is high - link up
-    mov    x10, msg_link_up
+    la x10, msg_link_up
     call   lbl_puts
     j      eth_tx_test
 
 link_down:
     # CRS is low - link down
-    mov    x10, msg_link_down
+    la x10, msg_link_down
     call   lbl_puts
     j      eth_test_done_output
 
@@ -152,11 +157,11 @@ link_down:
 eth_tx_test:
     # Trigger TX transmission with minimal frame
     # Clear TX_DONE sticky by writing 0 to TX_START
-    sd     x0, 0xF00(x19)    # TX_START: clear TX_DONE sticky
+    sd     x0, 0x00(x14)    # TX_START: clear TX_DONE sticky
 
     # Write minimal frame to TX FIFO (offset 0x600)
     # For minimal test, push 8 bytes (1 burst) and trigger transmission
-    mov    x12, 8            # 8 bytes = 1 burst (auipc+addi form)
+    li x12, 8  # 8 bytes = 1 burst (auipc+addi form)
 
 lbl_tx_push:
     beq    x12, x0, lbl_tx_done
@@ -170,7 +175,7 @@ lbl_tx_push:
 lbl_tx_done:
     # Trigger TX transmission by writing to TX_START
     addi   x10, x0, 1        # TX_START = 1
-    sd     x10, 0xF00(x19)   # Write TX_START (starts transmission)
+    sd     x10, 0x00(x14)   # Write TX_START (starts transmission)
 
     # ---- Wait for TX_DONE (bit 4) sticky ----
 poll_tx_done:
@@ -200,7 +205,7 @@ poll_tx_done:
     lw     x10, 0x04(x20)    # Read GPIO switches
 
     # Output: "ETH TEST DONE\n"
-    mov    x10, msg_eth_test_done
+    la x10, msg_eth_test_done
     call   lbl_puts
 
     # End with infinite loop
