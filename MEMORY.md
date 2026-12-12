@@ -117,6 +117,28 @@
   wiring a new peripheral, edit incrementally and keep the existing windows
   byte-compatible.
 
+## Session notes (2026-12-11 evening, resumed session)
+
+- **GNU-as found**: `/opt/toolchain/riscv64/bin/riscv64-elf-as` (+objdump/objcopy).
+  Previous "GNU-as clean" checks (`/tmp/opencode/aschk.py`) used
+  `-march=rv64g` and only verified accept/no-error — NOT byte identity.
+- **Committed `.hex` files are stale** vs current `.s` sources: custom
+  assembler on `led_flash.s` gives different bytes than the committed
+  `led_flash.hex` (expected — the .s was rewritten to mv/li/la AFTER the
+  hex was made). Regenerate hexes only after identity is defined.
+- **assemble.py mv/la/li diff is complete** (encoder + pass-1 sizing +
+  pass-2 emit all present and consistent).
+- **Byte-identity vs GNU-as caveat**: gas `call label` expands to
+  auipc+jalr (2 instr) at object level (ld relaxes it to jal); gas `la` may
+  relax to `addi` for nearby symbols. Our assembler emits `call`→`jal`
+  (1 instr) and `la`→auipc+addi always. Decide in-session what
+  "byte-identity" means (probably: gas accept + linked-object equivalence).
+- **assemble.py gap**: `bnez x5, phy_stabilize` (eth_net.s:88) unsupported —
+  add branch pseudos (beqz/bnez/blez/bgez/bltz/bgtz…).
+- **Harness gotcha**: tcsh heredocs do NOT terminate (`cat <<'EOF'` swallows
+  the terminator and the following command into the file) — write scratch
+  files with the write tool or printf, never heredocs.
+
 ## Where the work stands (2026-12-11)
 
 See `plan.md` "Remaining work". Quick tasks: assemble.py verification +
