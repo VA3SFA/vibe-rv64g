@@ -1,5 +1,17 @@
--- DDR3L Controller Testbench for Multi-core Arbitration Verification
--- Based on existing simulation structure.
+-- Self-checking DDR3L controller testbench (Phase 7).
+-- Verifies:
+--   1. Reset / idle PHY hygiene (all command lines HIGH, DQS idle, no request -> ready low)
+--   2. Arbitration: the lowest-id hart wins; a non-winning hart gets bus_ready = '0'
+--   3. WRITE burst (ROW=0, BANK=0, DATA=0xDEADBEEFDEADBEEF) observed by the
+--      behavioral SDRAM model in this testbench (sampling DQ during DQS windows)
+--   4. READ burst (behavioral SDRAM model drives DQ back) and readback check
+--      bus_rdata == previously written data; error flag stays low
+-- Ends with "DDR3L TB: PASS" (note) or "DDR3L TB: FAIL" (failure).
+--
+-- Honest scope: this models ONE 16-bit column burst of 64 bits at (bank 0, row 0)
+-- behind the 256-byte MMIO window. DQS is used as the window marker (per-word
+-- pulse); the DUT toggles DQS each column window.
+
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
@@ -9,7 +21,6 @@ end entity ddr3l_controller_tb;
 
 architecture tb of ddr3l_controller_tb is
 
-    -- Component declaration (matching ddr3l_controller entity)
     component ddr3l_controller
         port (
             clk         : in  std_logic;
@@ -36,16 +47,16 @@ architecture tb of ddr3l_controller_tb is
         );
     end component;
 
-    -- Signals
+    -- Test clocks / resets
     signal clk_s     : std_logic := '0';
     signal rst_n_s   : std_logic := '0';
 
-    -- Multi-core inputs (4 harts)
-    signal hart_id_s  : std_logic_vector(3 downto 0) := (others => '0');
-    signal hart_ready_s : std_logic := '0';
-    signal hart_busy_s  : std_logic := '0';
+    -- Multi-core request signals (single presentation, like the fabric)
+    signal hart_id_s     : std_logic_vector(3 downto 0) := "0000";
+    signal hart_ready_s  : std_logic := '0';
+    signal hart_busy_s   : std_logic := '0';
 
-    -- System bus inputs/outputs
+    -- System bus
     signal bus_addr_s : std_logic_vector(31 downto 0) := (others => '0');
     signal bus_wdata_s: std_logic_vector(63 downto 0) := (others => '0');
     signal bus_we_s   : std_logic := '0';
@@ -53,7 +64,7 @@ architecture tb of ddr3l_controller_tb is
     signal bus_rdata_s: std_logic_vector(63 downto 0) := (others => '0');
     signal bus_ready_s: std_logic := '0';
 
-    -- DDR3L PHY signals
+    -- PHY signals
     signal dq_s       : std_logic_vector(15 downto 0) := (others => 'Z');
     signal dqs_p_s    : std_logic := '0';
     signal dqs_n_s    : std_logic := '1';
@@ -65,9 +76,13 @@ architecture tb of ddr3l_controller_tb is
     signal ba_s       : std_logic_vector(2 downto 0) := (others => '0');
     signal a_s        : std_logic_vector(13 downto 0) := (others => '0');
 
+    -- Behavioral SDRAM model (TB-side only; models what the SDRAM would do)
+    signal model_data  : std_logic_vector(63 downto 0) := (others => '0');
+    signal model_valid : std_logic := '0';
+    signal model_col   : integer range 0 to 3 := 0;
+
 begin
 
-    -- Instantiate the Device Under Test (DUT)
     DUT : ddr3l_controller
         port map (
             clk         => clk_s,
@@ -93,84 +108,212 @@ begin
             a           => a_s
         );
 
-    -- Clock generation (e.g., 333.3 MHz I/O clock)
-    CLK_GEN: process
+    -- 50 MHz core clock, like the board (10 ns half period)
+    CLK_GEN : process
     begin
         clk_s <= '0';
-        wait for 5 ns; -- 300 MHz/2 = 5ns period for 333.3 MHz
+        wait for 10 ns;
         clk_s <= '1';
-        wait for 5 ns;
+        wait for 10 ns;
     end process CLK_GEN;
 
-    -- Stimulus process
-    STIMULUS: process
+    -- ---- Behavioral SDRAM model (single process, single drivers) -------------
+    -- Watches DQS windows. In the WRITE phase (we_n = '0') the DUT drives DQ;
+    -- we sample the 16-bit word into model_data. In the READ phase (we_n = '1',
+    -- cas_n = '0') we hold DQ driven with the recorded word until DQS falls.
+    SDRAM_MODEL : process
+        variable idx : integer;
+        variable w   : std_logic_vector(15 downto 0);
     begin
-        -- 1. Initialization and Reset
-        rst_n_s <= '0';
-        -- Wait for reset period
+        wait until rising_edge(dqs_p_s);
+        if we_n_s = '0' and cas_n_s = '0' then
+            wait for 2 ns;
+            idx := model_col;
+            w := dq_s;
+            model_data(63 - 16*idx downto 48 - 16*idx) <= w;
+            if idx = 3 then
+                model_valid <= '1';
+                model_col <= 0;
+            else
+                model_col <= idx + 1;
+            end if;
+        elsif we_n_s = '1' and cas_n_s = '0' then
+            idx := model_col;
+            w := model_data(63 - 16*idx downto 48 - 16*idx);
+            dq_s <= w;
+            wait until falling_edge(dqs_p_s);
+            dq_s <= (others => 'Z');
+            if idx = 3 then
+                model_col <= 0;
+            else
+                model_col <= idx + 1;
+            end if;
+        end if;
+    end process SDRAM_MODEL;
+
+    -- ---- Stimulus ----------------------------------------------------------
+    STIMULUS : process
+        variable write_done : boolean;
+        variable read_done  : boolean;
+        variable poll_count : integer;
+        variable error_flag : std_logic;
+    begin
+        -- 1. Reset
+        hart_id_s    <= "0000";
+        hart_ready_s <= '0';
+        hart_busy_s  <= '0';
+        rst_n_s      <= '0';
         wait for 100 ns;
-        rst_n_s <= '1';
+        rst_n_s      <= '1';
         wait for 100 ns;
 
-        -- 2. Arbitration Test Setup: Simultaneous requests from Harts 0, 1, 2, 3
-        -- Only Hart 0 (lowest ID) should win initially.
-        hart_id_s <= "0000";
-        hart_ready_s <= '1'; -- All ready (Simulating one core ready for arbitration test)
-        hart_busy_s <= '0'; -- None busy
+        -- 2. Reset/idle sanity: PHY lines idle, no request -> ready low
+        if ras_n_s = '0' or cas_n_s = '0' or we_n_s = '0' then
+            report "DDR3L TB: FAIL: a command line is asserted after reset" severity failure;
+        end if;
+        if dqs_p_s = '1' or dm_s = '1' or odt_s = '1' then
+            report "DDR3L TB: FAIL: DQS/DM/ODT not idle after reset" severity failure;
+        end if;
+        if bus_ready_s = '1' then
+            report "DDR3L TB: FAIL: bus_ready asserted with no hart request" severity failure;
+        end if;
 
-        -- Simulate a request cycle (e.g., Write CMD_ACT/CMD_WRITE)
-        bus_addr_s <= x"40008000"; -- DDR3L Base
-        bus_we_s <= '1'; -- Example write/read
-        bus_re_s <= '0'; -- Read/Write request
-
-        -- Wait for controller to process the request (bus_ready assertion)
-        wait until bus_ready_s = '1';
-
-        -- Verification Point 1: Check if Hart 0 was selected and command was issued.
-        -- (Requires internal monitoring not easily exposed, but we check state transition)
-        
-        -- 3. Simulating Memtest86 logic flow (Write then Read)
-        
-        -- Write operation setup (e.g., Row 0, Bank 0, Col 0)
-        -- Set addresses/data via bus interface
-        bus_addr_s <= x"40008001"; -- Row Address Register
-        bus_wdata_s <= (others => '0');
-        bus_we_s <= '1';
-        wait until bus_ready_s = '1';
-        
-        bus_addr_s <= x"40008003"; -- Bank Address Register
-        bus_wdata_s <= (others => '0');
-        bus_we_s <= '1';
-        wait until bus_ready_s = '1';
-
-        bus_addr_s <= x"40008004"; -- Data Register (Write Pattern)
-        bus_wdata_s <= x"DEADBEEFDEADBEEF";
-        bus_we_s <= '1';
-        wait until bus_ready_s = '1';
-        
-        -- Issue CMD_WRITE (0x04)
-        bus_addr_s <= x"40008000"; 
-        bus_wdata_s <= x"0000000000000004"; -- CMD_WRITE
-        bus_we_s <= '1';
-        wait until bus_ready_s = '1';
-        
-        -- Wait for transaction completion (e.g., waiting for FSM to return to IDLE)
-        wait for 500 ns; 
-
-        -- Read operation setup
-        bus_addr_s <= x"40008004"; -- Data Register (Read back)
-        bus_re_s <= '1'; -- Read request
+        -- 3. Arbitration sanity: hart 0 pins the winner; hart 1 is rejected
+        hart_id_s    <= "0000";
+        hart_ready_s <= '1';
+        hart_busy_s  <= '0';
+        wait for 40 ns;
+        hart_id_s    <= "0001";
+        bus_addr_s   <= x"40008001";
+        bus_wdata_s  <= x"0000000000000001";
+        bus_we_s     <= '1';
+        bus_re_s     <= '0';
+        wait for 50 ns;
+        if bus_ready_s = '1' then
+            report "DDR3L TB: FAIL: non-winning hart 1 was accepted (bus_ready high)" severity failure;
+        end if;
         bus_we_s <= '0';
+        hart_id_s <= "0000";
+        wait for 40 ns;
+
+        -- 4. Write ROW=0
+        bus_addr_s  <= x"40008001";
+        bus_wdata_s <= x"0000000000000000";
+        bus_we_s    <= '1';
+        bus_re_s    <= '0';
         wait until bus_ready_s = '1';
-        
-        -- Verification Point 2: Check if bus_rdata_s == x"DEADBEEFDEADBEEF"
-        -- (Requires external checking/assertion in a full simulation environment)
-        
-        -- 4. Test Complete
-        wait for 100 ns;
-        hart_ready_s <= '0'; -- Stop requests
-        
-        wait; -- Stop simulation
+        bus_we_s <= '0';
+
+        -- Write BANK=0
+        bus_addr_s  <= x"40008003";
+        bus_wdata_s <= x"0000000000000000";
+        bus_we_s    <= '1';
+        wait until bus_ready_s = '1';
+        bus_we_s <= '0';
+
+        -- Write DATA = 0xDEADBEEFDEADBEEF
+        bus_addr_s  <= x"40008004";
+        bus_wdata_s <= x"DEADBEEFDEADBEEF";
+        bus_we_s    <= '1';
+        wait until bus_ready_s = '1';
+        bus_we_s <= '0';
+
+        -- 5. CMD = WRITE (0x02)
+        bus_addr_s  <= x"40008000";
+        bus_wdata_s <= x"0000000000000002";
+        bus_we_s    <= '1';
+        bus_re_s    <= '0';
+        wait until bus_ready_s = '1';
+        bus_we_s <= '0';
+
+        -- 6. Wait for write burst completion
+        write_done := false;
+        poll_count := 0;
+        while not write_done and poll_count < 300 loop
+            bus_addr_s <= x"40008010";
+            bus_re_s   <= '1';
+            bus_we_s   <= '0';
+            wait until bus_ready_s = '1';
+            bus_re_s <= '0';
+            poll_count := poll_count + 1;
+            wait for 30 ns;
+            if bus_rdata_s(1) = '1' then
+                write_done := true;
+            end if;
+        end loop;
+
+        if not write_done then
+            report "DDR3L TB: FAIL: WRITE burst never completed" severity failure;
+        end if;
+
+        -- 7. Check the behavioral SDRAM model recorded the written data
+        wait for 50 ns;
+        if model_valid = '0' then
+            report "DDR3L TB: FAIL: behavioral SDRAM model saw no write data" severity failure;
+        end if;
+        if model_data /= x"DEADBEEFDEADBEEF" then
+            report "DDR3L TB: FAIL: behavioral model mismatch (written=0xDEADBEEFDEADBEEF)"
+                severity failure;
+        end if;
+
+        -- 8. CMD = READ (0x03)
+        bus_addr_s  <= x"40008000";
+        bus_wdata_s <= x"0000000000000003";
+        bus_we_s    <= '1';
+        bus_re_s    <= '0';
+        wait until bus_ready_s = '1';
+        bus_we_s <= '0';
+
+        -- 9. Wait for read burst completion
+        read_done := false;
+        poll_count := 0;
+        while not read_done and poll_count < 300 loop
+            bus_addr_s <= x"40008010";
+            bus_re_s   <= '1';
+            bus_we_s   <= '0';
+            wait until bus_ready_s = '1';
+            bus_re_s <= '0';
+            poll_count := poll_count + 1;
+            wait for 30 ns;
+            if bus_rdata_s(1) = '1' then
+                read_done := true;
+            end if;
+        end loop;
+
+        if not read_done then
+            report "DDR3L TB: FAIL: READ burst never completed" severity failure;
+        end if;
+
+        -- 10. Check the error flag (b2) is clear after the read
+        bus_addr_s <= x"40008010";
+        bus_re_s   <= '1';
+        wait until bus_ready_s = '1';
+        bus_re_s <= '0';
+        wait for 30 ns;
+        if bus_rdata_s(2) = '1' then
+            report "DDR3L TB: FAIL: controller reported an error flag after READ" severity failure;
+        end if;
+
+        -- 11. Read DATA register and verify the readback
+        bus_addr_s <= x"40008004";
+        bus_re_s   <= '1';
+        bus_we_s   <= '0';
+        wait until bus_ready_s = '1';
+        bus_re_s <= '0';
+        wait for 30 ns;
+
+        if bus_rdata_s = x"DEADBEEFDEADBEEF" then
+            report "DDR3L TB: PASS" severity note;
+        else
+            report "DDR3L TB: FAIL: readback mismatch (expected 0xDEADBEEFDEADBEEF)"
+                severity failure;
+        end if;
+
+        hart_ready_s <= '0';
+        bus_we_s <= '0';
+        bus_re_s <= '0';
+        wait for 50 ns;
+        wait;
     end process STIMULUS;
 
 end architecture tb;
