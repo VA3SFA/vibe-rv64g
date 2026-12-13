@@ -52,10 +52,12 @@ def enc_i_imm(rd, f3, rs1, imm, f7=0x00):
 
 
 def enc_load(rd, f3, rs1, imm):
+    assert -0x800 <= imm < 0x800, f"load offset out of range: {imm}"
     return (rs1 << 15) | (f3 << 12) | ((imm & 0xfff) << 20) | (rd << 7) | 0x03
 
 
 def enc_store(rs2, f3, rs1, imm):
+    assert -0x800 <= imm < 0x800, f"store offset out of range: {imm}"
     u = imm & 0xfff
     return (((u >> 5) & 0x7f) << 25) | (rs2 << 20) | (rs1 << 15) | (f3 << 12) | ((u & 0x1f) << 7) | 0x23
 
@@ -84,6 +86,7 @@ def enc_lui(rd, imm):
 
 
 def enc_jalr(rd, rs1, imm):
+    assert -0x800 <= imm < 0x800, f"jalr offset out of range: {imm}"
     return ((imm & 0xfff) << 20) | (rs1 << 15) | (rd << 7) | 0x67
 
 
@@ -93,6 +96,12 @@ def enc_csr(rd, rs1, csr, f3):
 
 def enc_alu_imm(rd, f3, rs1, imm, f7=0x00):
     return enc_i_imm(rd, f3, rs1, imm, f7)
+
+
+def enc_addiw(rd, rs1, imm):
+    # OP-IMM-32 (addiw): 32-bit sign-extending add (GNU-as li low half)
+    assert -0x800 <= imm < 0x800, f"addiw immediate out of range: {imm}"
+    return ((imm & 0xfff) << 20) | (rs1 << 15) | (rd << 7) | 0x1b
 
 
 def enc_r_alu(rd, f3, f7, rs1, rs2):
@@ -134,7 +143,7 @@ class Asm:
                 continue
             if line.startswith(".byte"):
                 parts = re.split(r"[\s,]+", line.split(None, 1)[1])
-                self.raw.append({"kind": "byte", "values": [int(p, 0) for p in parts if p], "line": lineno})
+                self.raw.append({"kind": "byte", "values": [int(p, 0) & 0xff for p in parts if p], "line": lineno})
                 continue
             if line.startswith(".word"):
                 parts = re.split(r"[\s,]+", line.split(None, 1)[1])
@@ -166,6 +175,16 @@ class Asm:
             out.append(c)
             i += 1
         return "".join(out)
+
+    def _lit_only(self, token, lineno):
+        # numeric/character literal only, no labels (used to size li in pass 1)
+        token = token.strip()
+        if re.match(r"^[A-Za-z_][A-Za-z0-9_.]*$", token):
+            raise AsmError(f"line {lineno}: li requires a constant, got {token!r}")
+        try:
+            return self._imm_value(token)
+        except AsmError:
+            raise AsmError(f"line {lineno}: li cannot parse immediate: {token!r}")
 
     # ---------- pass 2: assign addresses ----------
     def assign_addresses(self):
@@ -207,12 +226,36 @@ class Asm:
                 addr += 4
             elif k == "inst":
                 op = rec["op"].lower()
-                if op == "mov":
-                    rec["addr"] = addr
+                if op in ("mov", "mv"):
                     # register-to-register mov is 1 instruction; immediate form is 2
                     sp = [p.strip() for p in rec["rest"].split(",")]
                     is_reg = len(sp) == 2 and sp[1].lower() in REG_ALIAS
+                    rec["addr"] = addr
                     addr += 4 if is_reg else 8
+                elif op == "li":
+                    # li size must match GNU-as: addi (12-bit), single lui
+                    # (low 12 bits zero), or lui + addiw; 64-bit values are
+                    # rejected (GNU-as emits a recursive sequence).
+                    rec["addr"] = addr
+                    v = self._lit_only(rec["rest"].split(",")[1], rec["line"])
+                    if v >= (1 << 64):
+                        raise AsmError(f"line {rec['line']}: li: immediate does not "
+                                       f"fit 64 bits: {v:#x}")
+                    if v >= (1 << 63):
+                        v -= (1 << 64)
+                    if -0x800 <= v < 0x800:
+                        addr += 4
+                    elif -0x80000000 <= v < 0x80000000:
+                        hi = (v + 0x800) >> 12
+                        lo = v - (hi << 12)
+                        addr += 4 if lo == 0 else 8
+                    else:
+                        raise AsmError(f"line {rec['line']}: li: 64-bit immediate "
+                                       f"unsupported: {v:#x}")
+                elif op == "la":
+                    # la is always auipc + addi (2 instructions)
+                    rec["addr"] = addr
+                    addr += 8
                 else:
                     rec["addr"] = addr
                     addr += 4
@@ -276,20 +319,45 @@ class Asm:
         parts = [p.strip() for p in rec["rest"].split(",")]
         pc = rec["addr"]
 
-        if op == "mov":
+        if op in ("mov", "mv", "la"):
+            # mv/la: GNU-as names for the same forms; la always targets a label
+            if op == "la":
+                assert re.match(r"^[A-Za-z_.][A-Za-z0-9_.]*$", parts[1].strip()), \
+                    f"la requires a label: {rec['rest']!r}"
             # register-to-register mov: 1 instruction
             if len(parts) == 2 and parts[1].lower() in REG_ALIAS:
                 return [enc_alu_imm(reg(parts[0]), 0x00, reg(parts[1]), 0)]
             # immediate form: auipc + addi (PC-relative)
-            assert len(parts) == 2, f"mov requires rd, imm: {rec['rest']!r}"
+            assert len(parts) == 2, f"{op} requires rd, imm: {rec['rest']!r}"
             rd = reg(parts[0])
             diff = self._imm_value(parts[1]) - pc
-            hi = (diff + 2048) >> 12
+            hi = (diff + 0x800) >> 12
             lo = diff - (hi << 12)
             # hi is a signed 20-bit immediate; ensure range
-            assert -0x80000 <= hi < 0x80000, f"mov: immediate out of auipc range: {diff}"
-            assert -0x800 <= lo < 0x800, f"mov: addi immediate out of range: {lo}"
+            assert -0x80000 <= hi < 0x80000, f"{op}: immediate out of auipc range: {diff}"
+            assert -0x800 <= lo < 0x800, f"{op}: addi immediate out of range: {lo}"
             return [enc_auipc(rd, hi), enc_alu_imm(rd, 0x00, rd, lo)]
+
+        if op == "li":
+            assert len(parts) == 2, f"li requires rd, imm: {rec['rest']!r}"
+            rd = reg(parts[0])
+            v = self._imm_value(parts[1])
+            if v >= (1 << 63):          # truncate like gas: signed 64-bit value
+                v -= (1 << 64)
+            if -0x800 <= v < 0x800:
+                return [enc_alu_imm(rd, 0x00, 0, v)]
+            if not (-0x80000000 <= v < 0x80000000):
+                raise AsmError(f"li: 64-bit immediate unsupported (GNU-as emits a "
+                               f"recursive lui/slli/addi sequence): {v:#x}")
+            hi = (v + 0x800) >> 12      # hi/lo split, identical to GNU-as
+            lo = v - (hi << 12)
+            assert -0x80000 <= hi <= 0x80000, f"li: value out of lui range: {v:#x}"
+            assert -0x800 <= lo < 0x800, f"li: addiw immediate out of range: {lo}"
+            if lo == 0:
+                # GNU-as emits a single lui when the low 12 bits are zero
+                return [enc_lui(rd, hi)]
+            # GNU-as uses addiw (32-bit sign-extending) for the low half
+            return [enc_lui(rd, hi), enc_addiw(rd, rd, lo)]
 
         if op == "nop":
             return [enc_i_imm(0, 0x00, 0, 0)]
@@ -332,6 +400,18 @@ class Asm:
         if op in ("beq", "bne", "blt", "bge", "bltu", "bgeu"):
             f3 = {"beq": 0x00, "bne": 0x01, "blt": 0x04, "bge": 0x05, "bltu": 0x06, "bgeu": 0x07}[op]
             return [enc_branch(f3, reg(parts[0]), reg(parts[1]), self._imm_value(parts[2]) - pc)]
+        if op in ("beqz", "bnez", "blez", "bgez", "bltz", "bgtz"):
+            # canonical single-instruction expansions, identical to GNU-as
+            f3 = {"beqz": 0x00, "bnez": 0x01, "blez": 0x05, "bgez": 0x05,
+                  "bltz": 0x04, "bgtz": 0x04}[op]
+            rs = reg(parts[0])
+            off = self._imm_value(parts[1]) - pc
+            if op in ("beqz", "bnez", "bgez", "bltz"):   # cmp rs against x0
+                return [enc_branch(f3, rs, 0, off)]
+            if op == "blez":                             # rs <= 0   ==  x0 >= rs
+                return [enc_branch(f3, 0, rs, off)]
+            if op == "bgtz":                             # rs > 0    ==  x0 <  rs
+                return [enc_branch(f3, 0, rs, off)]
         if op in ("lb", "lbu", "lh", "lhu", "lw", "lwu", "ld"):
             f3 = {"lb": 0x00, "lbu": 0x04, "lh": 0x01, "lhu": 0x05,
                   "lw": 0x02, "lwu": 0x06, "ld": 0x03}[op]

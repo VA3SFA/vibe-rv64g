@@ -217,8 +217,9 @@ progress tracking, commit major changes, test RTL on the board).
 - [ ] S/U privilege modes, PMP
 - [ ] Full USB enumeration of arbitrary devices (controller-level only now)
 
-### Phase 7: External RAM controller (ARBITRATION LOGIC COMPLETE & TESTBENCH READY)
+### Phase 7: External RAM controller (2026-12-10 — RTL REWRITTEN from scratch by a CANCELLED subagent; sim NOT run)
 - [x] 256 MB DDR3L controller port definition complete (multi-core aware: hart_id, hart_ready, hart_busy) — geometry/timing CONFIRMED 2026-12-05 (Micron datasheet: 16 Meg x 16 x 8 banks; A[13:0] rows / BA[2:0] banks / A[9:0] cols; tRCD/tRP/CL 13.75 ns, -125 grade; 667 MT/s @ 333.3 MHz I/O clock). RTL written from scratch; memory-mapped MMIO interface + refresh controller + PHY interface signals. **Multi-core FSM arbitration logic implemented. RTL compilation fixed. Simulation verification is now possible.**
+- [x] **2026-12-10 — RTL rewritten (uncommitted, subagent-cancelled state)**: the previously committed file was a corrupted single-line 78 KB blob (a broken sed run). A subagent rewrote it from scratch — `src/peripherals/ddr3l_controller.vhdl` (479 lines): entity/ports intact (`hart_id/hart_ready/hart_busy`, MMIO handshake `bus_addr/bus_wdata/bus_we/bus_re/bus_rdata/bus_ready`, PHY side `dq/dqs_p/dqs_n/dm/odt/ras_n/cas_n/we_n/ba[2:0]/a[13:0]`), FSM ACT/WRITE/READ/PRECHARGE with behavioral timing constants (ACT/WORD/CL/PRE cycles), MMIO registers CMD/ROW/COL/BANK/MODE/STATUS, multi-core arbiter, internal behavioral scratch RAM for readback. Honest scope note in the header: behavioral/simulation-class, NOT a physics-accurate PHY, cannot be driven into a real board without the MIG-style pinout. TB rewritten: `sim/ddr3l_controller_tb.vhdl` (319 lines) with self-checking `DDR3L TB: PASS` / `DDR3L TB: FAIL` markers + arbitration tests (hart 1 non-winning must NOT see bus_ready) + write→readback integrity. **Sim NOT run to PASS** — one xsim attempt (`/tmp/opencode/xsim_ddr3l`) produced a snapshot but printed no reports before the subagent was cancelled (it was looping on edits around line 82/112). `fusesoc.core` still omits this file; no DDR3L XDC lines (deliberate).
 
   - **JEDEC geometry + timing — CONFIRMED 2026-12-05** (Micron datasheet
     "2Gb: x4, x8, x16 DDR3L SDRAM", Rev. I 10/12, for MT41K128M16JT — the
@@ -338,7 +339,7 @@ progress tracking, commit major changes, test RTL on the board).
     (effort estimate, risks, arbitration scheme) before any RTL rewrite.
 - [ ] No RTL written until the report is accepted.
 
-### Phase 11: SPI display controller (target confirmed, RTL planning begins)
+### Phase 11: SPI display controller (2026-12-10 — RTL + sim DONE; wiring/bring-up NOT started; work PAUSED)
 - [ ] SPI master (full duplex, SPI mode 0/1) driving a display over SPI, with
       a Wishbone interface (same pattern as Phase 9).
   - Hardware options (from the official Digilent XDC): ChipKit header SPI
@@ -352,6 +353,9 @@ progress tracking, commit major changes, test RTL on the board).
   - Protocol: SPI mode 0 (CPOL=0, CPHA=0), 8-bit frames, Wishbone/MMIO interface.
   - RTL complete: `src/peripherals/spi_master.vhdl` implements this functionality.
   - Next step: Develop comprehensive peripheral assembly test program (`prog/all_periph_test.s`) and start panel bring-up.
+- [x] **RTL + self-checking sim COMPLETE** (`sim/spi_master_tb.vhdl` → `SPI MASTER TB: PASS`; `sim/run_spi_sim.sh`). MMIO map (proposed region 0x40007000, 256-byte window): +0x00 CTRL (b0 EN, b1 DC level, b2 CS_HOLD, b3 RES_N level), +0x04 STATUS (b0 BUSY, b1 DONE sticky, b2 RX_VALID), +0x08 TXDATA (write starts a transfer), +0x0C RXDATA (read clears RX_VALID), +0x10 DIV (SCLK half-period in core clocks; 0 = CLK_DIV generic default). Bus protocol = UART/GPIO style (re/we/wdata/rdata/ready, one-cycle registered read); offsets are multiples of 4.
+- [ ] **Wiring NOT done (2026-12-10)**: `system_bus.vhdl` has NO spi ports/window/mux; `top.vhdl` has NO sclk/mosi/miso/cs_n/dc/res_n ports; `fusesoc.core` fileset omits `spi_master.vhdl`. `constraints/arty_a7.xdc` still has the 5 WRONG ChipKit-style SPI lines (sclk=G1, mosi=H1, cs_n=F1, dc=C1, res_n=C15 — conflicts with `jtag_tdo` C15) plus stray `usb_dp`/`usb_dm` lines (D4/D3). Required fix: replace with 6 Pmod JD lines — sclk=F4 (jd[2]), mosi=F3 (jd[3]), miso=E2 (jd[4]), cs_n=D2 (jd[5]), dc=H2 (jd[6]), res_n=G2 (jd[7]) — remove the usb_dp/usb_dm lines, keep jtag_tdo C15, do NOT add DDR3L lines.
+- [ ] **Firmware NOT written**: `prog/spi_display.s` does not exist (OLED SSD1306 init + microSD CMD0/CMD8 probe). `prog/all_periph_test.s` is an 81-line non-functional stub (assembles but does nothing).
 
 ### Phase 6: On-board instruction-set BIST (2026-12-06 — WRITTEN, board-verified: 83 PASS / 0 FAIL)
 - [x] `prog/verify_phase6.s` — zero-config, self-checking BIST that runs on the
@@ -472,6 +476,14 @@ progress tracking, commit major changes, test RTL on the board).
 
 ## Progress Log
 
+- **2026-12-12**: Session active — assembler byte-identity sweep.
+  - `prog/assemble.py`: gas-identical `li` (addi / single lui / lui+addiw; 64-bit rejected like gas), `mv`, `la` (always auipc+addi), branch pseudos (beqz/bnez/blez/bgez/bltz/bgtz) implemented; byte-identity VERIFIED against the GNU-as pipeline on `gtest2.s` and `eth_test.s` (scratch checker `/tmp/opencode/asmcheck/ident.py`, deliberately uncommitted). Encode tails confirmed: ecall 0x00000073, ebreak 0x00100073, mret 0x01800073, wfi 0x00500073, fence 0x0000000f, fence.i 0x0010000f.
+  - Sweep state: GNU-as clean 9/9; byte-identity so far: `eth_test.s` IDENT. Root cause found for the `led_flash.s` DIFF: gas pads each `.asciz` string END to a 4-byte boundary (odd gap → one `0x00` byte, then 2-byte `c.nop` = bytes `01 00`); `assemble.py` must replicate this. Remaining: `-0x100` literals, `j $`, `.section/.global/.end` no-ops, `.equ`, and `mmu_test.s` source fixes (undefined `walk_fail`; `j $`).
+  - Phase 7: DDR3L controller rewrite + TB rework committed as a WIP snapshot (loss protection). Sim still NOT PASS — the TB's `wait until` statements lack timeouts (one xsim run hung 4.5 h, killed). Bounded-wait fix next.
+
+- **2026-12-10**: Work PAUSED (user request) after a subagent-loop incident. Docs updated to the paused state; stray `1` junk file removed from the repo root.
+  - Subagent A (Phase 7 DDR3L) CANCELLED: it rewrote the controller (479 lines, honest behavioral scope) + TB (319 lines, PASS/FAIL markers), then looped on edits around lines 82/112. One xsim attempt left a snapshot but printed no reports — **sim NOT run to PASS**. Subagent B (test programs + SPI wiring) had failed silently earlier; absorbed into the main session.
+  - Firmware (uncommitted): all `prog/*.s` converted `mov` → `mv/li/la`; numeric CSRs 0xBDF/0x4D0 in test_program/eth_test/eth_net; `verify_phase6.s` `.inst`→`.word` + 8 offset fixes (0x40xx → 0x0xx, x19=0x4000 base); TX_START 0x40006F00 via lui/addi in eth_net/ddr3l_eth_test. GNU-as: **8/9 clean**; `memtest.s` still fails (12 `addi` imm>2047).
 - **2026-12-06**: Phase 6 — on-board instruction-set BIST verified.
   `prog/verify_phase6.s` (755 instrs) + `prog/verify.sh` + Makefile `verify`
   target; ALU SLT/SLTU bug fix; AMO test encoding fixed (LR.W opcode 0x2F);
