@@ -1,7 +1,7 @@
 # Top-level Makefile for the VHDL RV64G core on the ARTY A7 100T.
 #
 # Common use:
-#   make assemble   # prog/led_flash.s -> prog/led_flash.hex + src/fabric/program_pkg.vhdl
+#   make assemble   # prog/led_flash.s -> prog/led_flash.hex + src/fabric/program_pkg.vhdl (via GNU binutils)
 #   make build      # assemble + fusesoc build -> build/.../top.bit
 #   make program    # program the board over USB-JTAG (existing bitstream, volatile load)
 #   make load       # build + program the board (volatile load)
@@ -23,11 +23,17 @@ ROOT := $(CURDIR)
 PYTHON ?= python3
 VIVADO_SETTINGS ?= /opt/Xilinx/Vivado/2021.1/settings64.sh
 FUSESOC ?= .venv/bin/fusesoc
+# GNU binutils (riscv64-elf) — primary toolchain, replaces the hand-written
+# Python assembler. Override with BINUTILS=<dir> if the path moves.
+BINUTILS ?= /opt/toolchain/riscv64/bin
+AS      := $(BINUTILS)/riscv64-elf-as
+OBJCOPY := $(BINUTILS)/riscv64-elf-objcopy
 SRC ?= prog/led_flash.s
 # Phase 6 verification uses its own firmware by default (verify.sh greps
 # for the BIST greeting/summary). Override with VERIFY_SRC= for a different image.
 VERIFY_SRC ?= prog/verify_phase6.s
 HEX := $(SRC:.s=.hex)
+BIN := build/tmp/$(notdir $(SRC:.s=).bin)
 PKG := src/fabric/program_pkg.vhdl
 BIT := build/riscv_core_0/arty_a7-vivado/riscv_core_0.runs/impl_1/top.bit
 TCL := prog/program.tcl
@@ -45,8 +51,13 @@ help:
 	@echo "  docs       # render the documentation package (md -> pdf + html)"
 	@echo "  clean      # remove build/"
 
-$(HEX) $(PKG): $(SRC) prog/assemble.py
-	$(PYTHON) prog/assemble.py $(SRC) $(HEX) $(PKG)
+# Assemble via GNU binutils (as + objcopy -O binary), then pack the flat
+# binary into .hex words + src/fabric/program_pkg.vhdl via prog/make_pkg.py.
+$(HEX) $(PKG): $(SRC) prog/make_pkg.py
+	mkdir -p build/tmp
+	$(AS) $(SRC) -o build/tmp/$(notdir $(SRC:.s=)).o
+	$(OBJCOPY) -O binary build/tmp/$(notdir $(SRC:.s=)).o $(BIN)
+	$(PYTHON) prog/make_pkg.py $(BIN) $(HEX) $(PKG)
 
 assemble: $(HEX) $(PKG)
 
