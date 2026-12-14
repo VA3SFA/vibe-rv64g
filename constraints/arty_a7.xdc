@@ -41,20 +41,24 @@ set_property -dict { PACKAGE_PIN K1  IOSTANDARD LVCMOS33 } [get_ports { led3_r }
 set_property -dict { PACKAGE_PIN H6  IOSTANDARD LVCMOS33 } [get_ports { led3_g }]
 set_property -dict { PACKAGE_PIN K2  IOSTANDARD LVCMOS33 } [get_ports { led3_b }]
 
-set_property -dict { PACKAGE_PIN G1  IOSTANDARD LVCMOS33 } [get_ports { sclk }]
-set_property -dict { PACKAGE_PIN H1  IOSTANDARD LVCMOS33 } [get_ports { mosi }]
-set_property -dict { PACKAGE_PIN F1  IOSTANDARD LVCMOS33 } [get_ports { cs_n }]
-set_property -dict { PACKAGE_PIN C1  IOSTANDARD LVCMOS33 } [get_ports { dc }]
-set_property -dict { PACKAGE_PIN C15 IOSTANDARD LVCMOS33 } [get_ports { res_n }]
+# SPI on Pmod JD (jd[2..7]): sclk=F4, mosi=F3, miso=E2, cs_n=D2, dc=H2, res_n=G2
+set_property -dict { PACKAGE_PIN F4  IOSTANDARD LVCMOS33 } [get_ports { sclk }]
+set_property -dict { PACKAGE_PIN F3  IOSTANDARD LVCMOS33 } [get_ports { mosi }]
+set_property -dict { PACKAGE_PIN E2  IOSTANDARD LVCMOS33 } [get_ports { miso }]
+set_property -dict { PACKAGE_PIN D2  IOSTANDARD LVCMOS33 } [get_ports { cs_n }]
+set_property -dict { PACKAGE_PIN H2  IOSTANDARD LVCMOS33 } [get_ports { dc }]
+set_property -dict { PACKAGE_PIN G2  IOSTANDARD LVCMOS33 } [get_ports { res_n }]
 
 # Soft JTAG TAP on Pmod JB (the on-board FTDI JTAG is reserved for Vivado configuration)
+# NOTE: C15 (jtag_tdo) is the Pmod JB TDO; the former res_n occupant of this pin
+# was removed -- res_n moved to Pmod JD jd[7] (G2).
 set_property -dict { PACKAGE_PIN E15 IOSTANDARD LVCMOS33 } [get_ports { jtag_tck }]
 set_property -dict { PACKAGE_PIN E16 IOSTANDARD LVCMOS33 } [get_ports { jtag_tms }]
 set_property -dict { PACKAGE_PIN D15 IOSTANDARD LVCMOS33 } [get_ports { jtag_tdi }]
 set_property -dict { PACKAGE_PIN C15 IOSTANDARD LVCMOS33 } [get_ports { jtag_tdo }]
 
-# USB host PHY on Pmod JD (no USB receptacle on ARTY A7; needs external VBUS
-# for bus-powered devices; D+/D- signaling only)
+# USB host PHY on Pmod JD (jd[0]/jd[1]; no USB receptacle on ARTY A7;
+# needs external VBUS for bus-powered devices; D+/D- signaling only)
 set_property -dict { PACKAGE_PIN D4  IOSTANDARD LVCMOS33 } [get_ports { usb_dp }]
 set_property -dict { PACKAGE_PIN D3  IOSTANDARD LVCMOS33 } [get_ports { usb_dm }]
 

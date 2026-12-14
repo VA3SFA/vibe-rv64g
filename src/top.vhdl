@@ -7,7 +7,8 @@
 --   led[0..3], led0..3 RGB -> GPIO MMIO outputs (mono + RGB)
 --   uart_txd/rxd  -> UART MMIO (external FTDI)
 --   jtag_tck/tms/tdi/tdo -> JTAG TAP (Pmod JB)
---   usb_dp/usb_dm -> USB FS PHY stub (Pmod JD)
+--   usb_dp/usb_dm -> USB FS PHY stub (jd[0]/jd[1])
+--   sclk/mosi/miso/cs_n/dc/res_n -> SPI master (Pmod JD jd[2..7])
 --   vaux*_p/n -> XADC ADC inputs (ChipKit headers)
 --   eth_* -> Ethernet PHY (MII pins: REF_CLK out, RSTN out, TX/RX clocks in,
 --           TX_EN/TXD out, RX_DV/RXD/RXERR in, CRS/COL in, MDIO/MDC out)
@@ -60,6 +61,12 @@ entity top is
         vaux14_n : in  std_logic;
         vaux15_p : in  std_logic;
         vaux15_n : in  std_logic;
+        sclk     : out std_logic;
+        mosi     : out std_logic;
+        miso     : in  std_logic;
+        cs_n     : out std_logic;
+        dc       : out std_logic;
+        res_n    : out std_logic;
         eth_ref_clk  : out std_logic;
         eth_phy_rstn : out std_logic;
         eth_tx_clk   : in  std_logic;
@@ -190,6 +197,12 @@ begin
             vaux14_n    => vaux14_n,
             vaux15_p    => vaux15_p,
             vaux15_n    => vaux15_n,
+            sclk        => sclk,
+            mosi        => mosi,
+            miso        => miso,
+            cs_n        => cs_n,
+            dc          => dc,
+            res_n       => res_n,
             eth_ref_clk  => eth_ref_clk,
             eth_phy_rstn => eth_phy_rstn,
             eth_tx_clk   => eth_tx_clk,

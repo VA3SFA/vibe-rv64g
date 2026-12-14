@@ -82,6 +82,14 @@ entity system_bus is
         vaux15_p  : in  std_logic;
         vaux15_n  : in  std_logic;
 
+        -- SPI pins (Pmod JD; see constraints/arty_a7.xdc)
+        sclk     : out std_logic;
+        mosi     : out std_logic;
+        miso     : in  std_logic;
+        cs_n     : out std_logic;
+        dc       : out std_logic;
+        res_n    : out std_logic;
+
         -- Ethernet MII pins (Pmod JD or fixed board net)
         eth_ref_clk  : out std_logic;
         eth_phy_rstn : out std_logic;
@@ -112,6 +120,7 @@ architecture rtl of system_bus is
     signal is_xadc : std_logic;
     signal is_clint: std_logic;
     signal is_eth  : std_logic;
+    signal is_spi  : std_logic;
 
     signal bram_rdata  : std_logic_vector(63 downto 0);
     signal bram_ready  : std_logic;
@@ -127,6 +136,8 @@ architecture rtl of system_bus is
     signal xadc_ready  : std_logic;
     signal eth_rdata   : std_logic_vector(63 downto 0);
     signal eth_ready   : std_logic;
+    signal spi_rdata   : std_logic_vector(63 downto 0);
+    signal spi_ready   : std_logic;
 
     -- CLINT mtime counter
     signal mtime_counter : unsigned(63 downto 0) := (others => '0');
@@ -150,6 +161,8 @@ architecture rtl of system_bus is
     signal xadc_we  : std_logic;
     signal eth_re   : std_logic;
     signal eth_we   : std_logic;
+    signal spi_re   : std_logic;
+    signal spi_we   : std_logic;
 
     -- Peripherals return values zero-extended at byte 0; shift them into the
     -- (addr & 7) byte slot to match the aligned-cell bus contract that the
@@ -176,6 +189,7 @@ begin
     is_xadc  <= '1' when (unsigned(cpu_addr) >= x"40004000" and unsigned(cpu_addr) < x"40004200") else '0';
     is_clint <= '1' when (unsigned(cpu_addr) >= x"40005000" and unsigned(cpu_addr) < x"40005200") else '0';
     is_eth   <= '1' when (unsigned(cpu_addr) >= x"40006000" and unsigned(cpu_addr) < x"40007000") else '0';
+    is_spi   <= '1' when (unsigned(cpu_addr) >= x"40007000" and unsigned(cpu_addr) < x"40008000") else '0';
 
     -- ---------------------------------------------------------------
     -- CLINT mtime counter (free-running 64-bit)
@@ -208,6 +222,8 @@ begin
     xadc_we  <= cpu_we  when is_xadc  = '1' else '0';
     eth_re   <= cpu_re  when is_eth   = '1' else '0';
     eth_we   <= cpu_we  when is_eth   = '1' else '0';
+    spi_re   <= cpu_re  when is_spi   = '1' else '0';
+    spi_we   <= cpu_we  when is_spi   = '1' else '0';
 
     -- ---------------------------------------------------------------
     -- BRAM
@@ -359,6 +375,27 @@ begin
         );
 
     -- ---------------------------------------------------------------
+    -- SPI master (Phase 11)
+    -- ---------------------------------------------------------------
+    u_spi : entity work.spi_master
+        port map (
+            clk       => clk,
+            rst_n     => rst_n,
+            addr      => cpu_addr,
+            re        => spi_re,
+            we        => spi_we,
+            wdata     => cpu_wdata,
+            rdata     => spi_rdata,
+            ready     => spi_ready,
+            sclk      => sclk,
+            mosi      => mosi,
+            miso      => miso,
+            cs_n      => cs_n,
+            dc        => dc,
+            res_n     => res_n
+        );
+
+    -- ---------------------------------------------------------------
     -- CLINT: read-only window over the mtime counter
     -- ---------------------------------------------------------------
     process(clk)
@@ -403,6 +440,7 @@ begin
                  xadc_ready  when is_xadc  = '1' else
                  clint_ready when is_clint = '1' else
                  eth_ready  when is_eth   = '1' else
+                 spi_ready  when is_spi   = '1' else
                  '0';
 
     cpu_rdata <= bram_rdata  when is_bram  = '1' else
@@ -413,6 +451,7 @@ begin
                  shift_cell(xadc_rdata,  mmio_off) when is_xadc  = '1' else
                  shift_cell(clint_rdata, mmio_off) when is_clint = '1' else
                  shift_cell(eth_rdata,   mmio_off) when is_eth   = '1' else
+                 shift_cell(spi_rdata,   mmio_off) when is_spi   = '1' else
                  (others => '0');
 
 end architecture rtl;
