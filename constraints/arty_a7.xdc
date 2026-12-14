@@ -41,6 +41,12 @@ set_property -dict { PACKAGE_PIN K1  IOSTANDARD LVCMOS33 } [get_ports { led3_r }
 set_property -dict { PACKAGE_PIN H6  IOSTANDARD LVCMOS33 } [get_ports { led3_g }]
 set_property -dict { PACKAGE_PIN K2  IOSTANDARD LVCMOS33 } [get_ports { led3_b }]
 
+# USB-UART (FTDI FT2232H channel B)
+# uart_txd: FPGA TX -> host RX (Digilent sch net uart_rxd_out)
+# uart_rxd: host TX -> FPGA RX (Digilent sch net uart_txd_in)
+set_property -dict { PACKAGE_PIN D10 IOSTANDARD LVCMOS33 } [get_ports { uart_txd }]
+set_property -dict { PACKAGE_PIN A9  IOSTANDARD LVCMOS33 } [get_ports { uart_rxd }]
+
 # SPI on Pmod JD (jd[2..7]): sclk=F4, mosi=F3, miso=E2, cs_n=D2, dc=H2, res_n=G2
 set_property -dict { PACKAGE_PIN F4  IOSTANDARD LVCMOS33 } [get_ports { sclk }]
 set_property -dict { PACKAGE_PIN F3  IOSTANDARD LVCMOS33 } [get_ports { mosi }]
