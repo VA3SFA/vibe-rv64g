@@ -83,7 +83,7 @@ verify:
 docs:
 	mkdir -p doc/pdf doc/html
 	pandoc doc/md/index.md -o doc/pdf/index.pdf --pdf-engine=pdflatex -V geometry:margin=2.2cm -V fontsize=10pt
-	pandoc doc/md/index.md -o doc/html/index.html -s --toc
+	pandoc doc/md/index.md -o doc/html/index.html -s --toc --metadata title="RV64G Core on ARTY A7 100T"
 
 clean:
 	rm -rf build

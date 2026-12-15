@@ -24,22 +24,18 @@ image and the CPU executes entirely from it. MMIO system bus (no cache).
 ## Architecture
 
 ```
-  100 MHz osc → reset/debounce → 50 MHz core clock
-                                       │
-                                       ▼
-                              RV64G core (src/core/)
-                              register file · decode · ALU · mul/div
-                              · Zicsr · memory interface
-                                       │
-                                       ▼
-                              system_bus.vhdl  (MMIO mux, 256-byte windows)
-                                       │
-              ┌──────┬───────┬────────┼────────┬────────┬─────────┐
-              ▼      ▼       ▼        ▼        ▼        ▼         ▼
-            UART   USB    GPIO    JTAG     XADC     CLINT     Ethernet
-          0x4000  0x4000 0x4000  0x4000 0x4000 0x4000 0x4000
-            0000   1000   2000   3000   4000   5000   6000
-                                                                 SPI (0x40007000)
+100 MHz board osc -> reset/debounce -> 50 MHz core clock
+                                     |
+                                     v
+                             RV64G core (src/core/)
+                             register file, decode, ALU, mul/div,
+                             Zicsr, memory interface
+                                     |
+                                     v
+                             system_bus.vhdl  (MMIO mux, 256-byte windows)
+                                     |
+         UART   USB     GPIO    JTAG    XADC    CLINT    ETH    SPI
+      0x40000 0x40001 0x40002 0x40003 0x40004 0x40005 0x40006 0x40007
 ```
 
 Key blocks:
@@ -49,9 +45,9 @@ Key blocks:
   traps (ecall/ebreak/illegal/misaligned/AMO) + MT timer. No pipeline:
   simple multi-cycle FSM, single-issue. The A extension (LR/SC/AMO) is
   decoded but not executed.
-- **Memory** (`src/fabric/memory.vhdl`): 4096 × 64-bit cells (32 KiB).
+- **Memory** (`src/fabric/memory.vhdl`): 4096 x 64-bit cells (32 KiB).
   Write contract: `we=1` + cell index `addr(14:3)`, byte `addr(2:0)` for the
-  byte lane, `wdata` byte i → cell byte i. Reads are one-cycle.
+  byte lane, `wdata` byte i -> cell byte i. Reads are one-cycle.
 - **system_bus** (`src/fabric/system_bus.vhdl`): decodes 256-byte windows
   into the peripherals + memory, shifts the registered read value into the
   `(addr & 7)` byte slot. Burst windows hold `ready` until the entry signal
@@ -60,7 +56,7 @@ Key blocks:
   echo chain (JTAG_CHAIN=1, IR 0x02, 32-bit). Shift gated on `SEL & SHIFT`
   (the BSCANE2 drck-is-a-level gotcha). Verification via OpenOCD
   `irscan`/`drscan`.
-- **Async FIFO** (`src/fabric/async_fifo.vhdl`): dual-clock (JTAG DRCK →
+- **Async FIFO** (`src/fabric/async_fifo.vhdl`): dual-clock (JTAG DRCK ->
   core) Gray-coded pointers; used by the (draft) bram_loader.
 - **GPIO** (`src/peripherals/gpio_controller.vhdl`): LEDs mirror a 4-bit
   status word; switches read back; BTN is the reset input.
@@ -83,11 +79,11 @@ Key blocks:
 Build, program, verify — all from the repository root:
 
 ```bash
-make build      # assemble + fusesoc + Vivado → build/.../top.bit
+make build      # assemble + fusesoc + Vivado -> build/.../top.bit
 make program    # volatile JTAG load (never writes SPI flash)
 make test       # build + program + UART greeting check
 make verify     # build (BIST firmware) + program + BIST summary check
-make docs       # render this doc → doc/pdf/index.pdf + doc/html/index.html
+make docs       # render this doc -> doc/pdf/index.pdf + doc/html/index.html
 ```
 
 The firmware prints `Phase N (<name>)\n` over UART at boot. LEDs render the
@@ -97,7 +93,7 @@ pipeline end to end.
 
 LED "board health nibble" (planned, not yet implemented — atomic step A3):
 bit0 CPU alive, bit1 BRAM read, bit2 UART OK, bit3 peripherals OK. Expected
-ramp 0x00→0x01→0x03→0x07→0x0F.
+ramp 0x00->0x01->0x03->0x07->0x0F.
 
 Firmware lives in `prog/*.s` (hand-assembled, RV64IM; GNU-as pipeline).
 See `doc/upload-code.txt` for the full upload flow.
