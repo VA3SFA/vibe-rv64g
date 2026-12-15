@@ -118,7 +118,7 @@ architecture rtl of ddr3l_controller is
     signal last_word : std_logic_vector(63 downto 0) := (others => '0');
 
     -- Transaction latches
-    signal pending_valid : std_logic := '0';
+    signal pending_valid : std_logic;
     signal pending_cmd   : std_logic_vector(7 downto 0) := (others => '0');
     signal current_cmd   : std_logic_vector(7 downto 0) := (others => '0');
     signal scratch_idx   : integer range 0 to 8191 := 0;
@@ -201,6 +201,7 @@ begin
                     bus_ready <= '1';
                 end if;
                 if bus_we = '1' and fsm = IDLE then
+                    report "DBG DUT we=1 addr=" & integer'image(reg_addr) & " wdata=" & integer'image(to_integer(unsigned(bus_wdata(7 downto 0)))) severity note;
                     case reg_addr is
                         when REG_CMD =>
                             pending_cmd   <= bus_wdata(7 downto 0);
@@ -228,6 +229,7 @@ begin
     begin
         if rising_edge(clk) then
             if rst_n = '0' then
+                report "DBG fsm reset edge rst=" & std_logic'image(rst_n) & " pv=" & std_logic'image(pending_valid) severity note;
                 fsm          <= IDLE;
                 pending_valid <= '0';
                 current_cmd  <= (others => '0');
@@ -345,8 +347,11 @@ begin
                         dqs_n  <= '1';
                 end case;
 
+                report "DBG FSM idle=" & boolean'image(fsm = IDLE) & " pv=" & std_logic'image(pending_valid) & " addr=" & integer'image(reg_addr) & " we=" & std_logic'image(bus_we) & " rst=" & std_logic'image(rst_n) & " pcmd=" & std_logic'image(pending_cmd(0)) severity note;
+
                 -- ---- transaction start ----
                 if pending_valid = '1' and fsm = IDLE then
+                    report "DBG DUT txn start cmd=" & integer'image(to_integer(unsigned(pending_cmd))) severity note;
                     current_cmd   <= pending_cmd;
                     pending_valid <= '0';
                     scratch_idx   <= to_integer(unsigned(bank_s)) * 1024
