@@ -78,39 +78,44 @@ self-test. LEDs render the phase/status word (LED0 = bit 0, …, LED3 = bit 3).
 ## Architecture
 
 ```
-            ┌─────────────┐     ┌──────────────┐
-  100 MHz   │  oscillator  │────▶│  reset/async │
-  board osc │              │     │  debounce    │
-            └─────────────┘     └──────┬───────┘
-                                       ▼
-                          ┌─────────────────────┐
-                          │   50 MHz core clock  │
-                          └─────────┬───────────┘
-                                    ▼
-                          ┌─────────────────────┐     ┌─────────────┐
-                          │   RV64G CPU core    │     │   BRAM 32K  │
-                          │   (RV64I+M+Zicsr)   │────▶│ program+stack│
-                          └─────────┬───────────┘     └─────────────┘
-                                    ▼
-                          ┌─────────────────────┐
-                          │   system_bus.vhdl   │  256-byte MMIO windows
-                          │   ┌────────────────┐│
-                          │   │ UART  0x40000000││
-                          │   │ USB   0x40001000││
-                          │   │ GPIO  0x40002000││
-                          │   │ JTAG  0x40003000││
-                          │   │ XADC  0x40004000││
-                          │   │ CLINT 0x40005000││
-                          │   │ ETH  0x40006000││
-                          │   │ SPI  0x40007000││
-                          │   └────────────────┘│
-                          └─────────────────────┘
+        ┌────────────────────────────────────────────────────┐
+        │              100 MHz board oscillator              │
+        └────────────────────────────────────────────────────┘
+                                  │
+                                  ▼
+        ┌────────────────────────────────────────────────────┐
+        │               50 MHz core clock (÷2)               │
+        └────────────────────────────────────────────────────┘
+                                  │
+                                  ▼
+        ┌────────────────────────────────────────────────────┐
+        │                   RV64G CPU core                   │
+        │            RV64I + M + Zicsr + Zifencei            │
+        │          machine mode + traps + MT timer           │
+        │      rst_n (active-low) from btn[0] debounce       │
+        └────────────────────────────────────────────────────┘
+                                  │  re/we/wdata/rdata/ready
+                                  ▼
+        ┌────────────────────────────────────────────────────┐
+        │                  system_bus.vhdl                   │
+        │   ┌──────────────────────────────────────────────┐ │
+        │   │   BRAM  0x00000000  32 KiB program + stack   │ │
+        │   │      UART  0x40000000  FTDI 115200 8N1       │ │
+        │   │          USB   0x40001000  Pmod JD           │ │
+        │   │      GPIO  0x40002000  LEDs / SW / BTN       │ │
+        │   │          JTAG  0x40003000  Pmod JB           │ │
+        │   │      XADC  0x40004000  ChipKit headers       │ │
+        │   │       CLINT 0x40005000  mtime counter        │ │
+        │   │          ETH   0x40006000  MII PHY           │ │
+        │   │          SPI   0x40007000  Pmod JD           │ │
+        │   └──────────────────────────────────────────────┘ │
+        └────────────────────────────────────────────────────┘
 ```
 
 Read/write protocol (UART/GPIO style): `re/we/wdata/rdata/ready`; reads are
 one-cycle registered; burst windows (e.g. Ethernet RX/TX) hold `ready` until a
 burst entry signal falls. Everything is single-clock, synchronous, reset is
-async-asserted/sync-released via button debounce.
+generated synchronously by the btn[0] debounce counter (active-low `rst_n`).
 
 ## Nice-to-haves (documented, not implemented)
 
@@ -155,5 +160,3 @@ current release:
   byte-identity vs gas is incomplete.
 - `mmu_test.s` is broken upstream (undefined `walk_fail`, `j $`).
 - DDR3L RTL is simulation-class and not board-ready.
-MDEOF
-wc -l README.md
