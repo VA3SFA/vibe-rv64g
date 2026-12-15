@@ -27,6 +27,7 @@ FUSESOC ?= .venv/bin/fusesoc
 # Python assembler. Override with BINUTILS=<dir> if the path moves.
 BINUTILS ?= /opt/toolchain/riscv64/bin
 AS      := $(BINUTILS)/riscv64-elf-as
+LD      := $(BINUTILS)/riscv64-elf-ld
 OBJCOPY := $(BINUTILS)/riscv64-elf-objcopy
 SRC ?= prog/led_flash.s
 # Phase 6 verification uses its own firmware by default (verify.sh greps
@@ -53,10 +54,11 @@ help:
 
 # Assemble via GNU binutils (as + objcopy -O binary), then pack the flat
 # binary into .hex words + src/fabric/program_pkg.vhdl via prog/make_pkg.py.
-$(HEX) $(PKG): $(SRC) prog/make_pkg.py
+$(HEX) $(PKG): $(SRC) prog/make_pkg.py Makefile
 	mkdir -p build/tmp
 	$(AS) $(SRC) -o build/tmp/$(notdir $(SRC:.s=)).o
-	$(OBJCOPY) -O binary build/tmp/$(notdir $(SRC:.s=)).o $(BIN)
+	$(LD) -Ttext=0 -o build/tmp/$(notdir $(SRC:.s=)).elf build/tmp/$(notdir $(SRC:.s=)).o
+	$(OBJCOPY) -O binary build/tmp/$(notdir $(SRC:.s=)).elf $(BIN)
 	$(PYTHON) prog/make_pkg.py $(BIN) $(HEX) $(PKG)
 
 assemble: $(HEX) $(PKG)

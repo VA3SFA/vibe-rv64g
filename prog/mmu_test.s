@@ -15,6 +15,8 @@
 #   x18 = UART base (lui: 0x4000 << 12 = 0x40000000)
 
     .org 0x0000
+
+.global _start
 _start:
     # --- Initialize base addresses using 'lui' alone ---
 

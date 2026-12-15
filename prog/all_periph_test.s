@@ -14,6 +14,8 @@
 # NOTE: lbl_puts clobbers x11/x12/x13/x15 and preserves x10/x16/x18/x19/x30/x31.
 #       lbl_hex  clobbers x11/x13/x24/x25/x27 and preserves x10/x16/x18/x19/x30/x31.
 # ============================================================================
+
+.global _start
 _start:
     lui   x16, 0x40002       # GPIO base  0x40002000
     lui   x18, 0x40000       # UART base  0x40000000

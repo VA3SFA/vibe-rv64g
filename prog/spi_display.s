@@ -12,6 +12,8 @@
 #   x10 = puts/hex arg, x11/x12/x13 = scratch
 #   Helper clobbers: x11/x12/x13/x15/x26/x24/x25/x27
 # ============================================================================
+
+.global _start
 _start:
     lui   x16, 0x40002       # GPIO base  0x40002000
     lui   x18, 0x40000       # UART base  0x40000000

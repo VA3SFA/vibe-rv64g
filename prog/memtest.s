@@ -10,7 +10,6 @@ test_pattern: .dword 0xDEADBEEFDEADBEEF
 test_pattern_len: .word 2
 
 .section .text
-.global _start
 
 # --- MMIO Register Offsets (relative to 0x40008000) ---
 .equ DDR3L_BASE, 0x40008000
@@ -38,6 +37,7 @@ test_pattern_len: .word 2
 # x8: Temporary register
 # x9: UART base address (0x40000000)
 
+.global _start
 _start:
     # --- 1. Initialization ---
     # Set UART base address: 0x40000000

@@ -15,6 +15,8 @@
 # Helper clobbers: x11, x13, x24-x29 (callers must not rely on these across
 # helper calls). Helpers preserve x10, x12, x16, x18, x19, x21, x22, x23, x30, x31.
 # ============================================================================
+
+.global _start
 _start:
     lui  x16, 0x40002       # GPIO base 0x40002000
     lui  x18, 0x40000       # UART base 0x40000000

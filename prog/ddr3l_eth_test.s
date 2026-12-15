@@ -3,6 +3,7 @@
 # Build: make build SRC=prog/ddr3l_eth_test.s
 # ============================================================================
 
+.global _start
 _start:
     # ---- Set up base addresses (following eth_net.s convention) ----
     # lui immediate sets upper 20 bits (shifted left 12)

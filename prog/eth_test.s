@@ -25,6 +25,8 @@
 #   x21 = mtime start (link poll)
 #   x22 = mtime deadline (link poll)
 # =============================================================================
+
+.global _start
 _start:
     lui  x16, 0x40002      # GPIO base 0x40002000
     lui  x18, 0x40000      # UART base 0x40000000

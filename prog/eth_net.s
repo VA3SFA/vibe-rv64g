@@ -66,6 +66,8 @@
 #   lbl_fcs       x21=frame,x22=len; CRC32 over len-4, store LE  leaf; clobbers x8,x13,x23..x26,x28
 #   lbl_parse_dhcp x28=expected msg type; out x29=1/0; sets var_*  leaf; clobbers x10..x15,x21,x22
 # =============================================================================
+
+.global _start
 _start:
     lui  x18, 0x40000            # UART  0x40000000
     lui  x19, 0x40006            # MAC   0x40006000
