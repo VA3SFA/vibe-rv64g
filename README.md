@@ -28,7 +28,7 @@ No CPU cache, no MMU, no DRAM controller.
 | USER1 echo chain (JTAG) | ✅ board-verified (5 pattern echo test) |
 | Phase 6 BIST | ✅ board-verified 2026-12-06 |
 | DDR3L controller | 🟡 WIP — behavioral RTL + TB written, sim NOT passing, not wired |
-| GDB/JTAG loader | ❌ draft only — `bram_loader.vhdl` is designed + written but not wired, not verified, not committed-verified |
+| GDB/JTAG loader | ❌ draft only — `bram_loader.vhdl` designed + written (committed), not wired, not verified |
 | Pipelining / MMU / multicore | ❌ not implemented (see "Nice-to-haves") |
 
 The board boots at the end of every programming (volatile JTAG load; SPI flash
