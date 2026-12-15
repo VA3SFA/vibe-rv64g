@@ -8,7 +8,7 @@ tested on the USB-attached board. 100 MHz board osc, 50 MHz core clock. BRAM 32 
 program image; MMIO as the system bus. No CPU cache. SPI flash deliberately NOT written.
 Board programming = volatile JTAG load (`prog/program.tcl`).
 
-## Status snapshot (2026-12-15, session active — board verify + GDB loader)
+## Status snapshot (2026-12-15, session active — A1 board-verified; GDB loader next)
 
 | Item | State |
 |---|---|
@@ -16,9 +16,9 @@ Board programming = volatile JTAG load (`prog/program.tcl`).
 | **Phase 6 — on-board instruction BIST** | ✅ **board-verified 2026-12-06** — `prog/verify_phase6.s` (755 instrs): RV64I ALU/branches/loads/stores, M mul/div/rem, Zicsr (mscratch/misa/mhartid/mcycle/minstret/mtime), traps (ecall/ebreak/illegal/AMO/misaligned load+store/MT timer). `PASSES 0x53 (83) / FAILURES 0x0` over UART, `BIST COMPLETE`, `make verify` exits 0 |
 | Phase 7 — DDR3L controller | 🟡 RTL rewritten from scratch (behavioural/simulation-class, honest scope documented: NOT physics-accurate, NOT board-ready); entity/ports intact. TB rewritten (self-checking `DDR3L TB: PASS/FAIL`). **Sim NOT run to PASS** — the TB's `wait until` statements lack timeouts (one xsim run hung 4.5 h, killed); bounded-wait fix pending. **RTL not wired into `fusesoc.core`**; no DDR3L XDC lines (deliberate). RTL + TB committed as a WIP snapshot 2026-12-12 (loss protection). Geometry/timing CONFIRMED 2026-12-05 (Micron: 16 Meg x 16 x 8 banks; A[13:0]/BA[2:0]/A[9:0]; -125 grade; 667 MT/s). |
 | Phase 8 — doc/ package (md + pdf + html) | ✅ written (`doc/md/index.md` → `doc/pdf/index.pdf` + `doc/html/index.html`) |
-| Phase 9 — Ethernet MAC | 🟡 RTL + sim + build green. Firmware: `prog/eth_net.s` (ARP/DHCP/ping) + `eth_test.s` rewritten for GNU-as (`mv/li/la` conversion, numeric CSRs 0xBDF/0x4D0, TX_START offset fix) — **9/9 programs assemble clean with GNU-as** (`memtest.s` fixed, commit `bcd87c5`); byte-identity sweep (GNU-as vs `assemble.py`) in progress. UART verified "Phase 9 (Ethernet)" + "LINK DOWN (no peer)" (expected — no cabled peer). **Link not board-verified**; ARP/DHCP/ping needs a cabled peer + a build with the fixed firmware. Committed `.hex` files are STALE (pre-fix) — regenerate before use. |
+| Phase 9 — Ethernet MAC | 🟡 RTL + sim + build green. Firmware: `prog/eth_net.s` (ARP/DHCP/ping) + `eth_test.s` rewritten for GNU-as (`mv/li/la` conversion, numeric CSRs 0xBDF/0x4D0, TX_START offset fix) — **9/9 programs assemble clean with GNU-as** (`memtest.s` fixed, commit `bcd87c5`); byte-identity sweep (GNU-as vs `assemble.py`) in progress. UART VERIFIED 2026-12-15: "Phase 9 (Ethernet)" + "LINK DOWN (no peer)" (expected — no cabled peer). **Link not board-verified**; ARP/DHCP/ping needs a cabled peer + a build with the fixed firmware. Committed `.hex` files are STALE (pre-fix) — regenerate before use. |
 | Phase 10 — multi-core | 🟡 **engineering report written** 2026-12-06 (`doc/phase10_multicore_report.md`): hybrid per-hart BRAM windows + shared-peripheral arbiter; ~3–4 wk; A-extension (LR/SC/AMO) is a prerequisite; RTL gated on report acceptance. Also fixes Phase 7's window/sharing discipline |
-| Phase 11 — SPI display | 🟡 RTL + self-checking sim PASS. **Wiring DONE (2026-12-13)**: `system_bus.vhdl` (window 0x40007000 + mux + `spi_master` instantiation), `top.vhdl` (sclk/mosi/miso/cs_n/dc/res_n ports), `constraints/arty_a7.xdc` (Pmod JD pins), `fusesoc.core` fileset. Firmware `prog/spi_display.s` + `prog/all_periph_test.s` exist and **assemble clean with GNU-as** (verified 2026-12-13). **Build DONE (2026-12-14, green).** 2026-12-14 board: LEDs show `1011` but **UART silent — 0 bytes captured**. 2026-12-15: root cause found (pipeline missing link step); fixed + committed `fc4414b`; rebuild + program + verify in progress. (SPI sim PASS; not board-verified.) |
+| Phase 11 — SPI display | 🟡 RTL + self-checking sim PASS. **Wiring DONE (2026-12-13)**: `system_bus.vhdl` (window 0x40007000 + mux + `spi_master` instantiation), `top.vhdl` (sclk/mosi/miso/cs_n/dc/res_n ports), `constraints/arty_a7.xdc` (Pmod JD pins), `fusesoc.core` fileset. Firmware `prog/spi_display.s` + `prog/all_periph_test.s` exist and **assemble clean with GNU-as** (verified 2026-12-13). **Build DONE (2026-12-14, green).** 2026-12-14 board: LEDs show `1011` but **UART silent — 0 bytes captured**. 2026-12-15: root cause found (pipeline missing link step); fixed + committed `fc4414b`; rebuilt + programmed + UART VERIFIED (`Phase 9 (Ethernet)` greeting seen). LEDs show the Phase-9 code (expected — no SPI peer connected). (SPI sim PASS; not board-verified.) |
 | Core extension honesty | Core implements RV64I + M + Zicsr + Zifencei + traps + timer + CSRs; A (LR/SC/AMO) decoded but NOT executed; F/D/C/S/U/PMP deferred |
 | Phase 12 — hardware JTAG chain (Option A) | ✅ RTL + build + board verified (echo test passes: 0xA5A5A5A5, 0x00000001, 0xDEADBEEF, 0xFFFFFFFF, 0x01234567) |
 
@@ -45,7 +45,7 @@ Note: the currently-loaded firmware still shows the OLD phase-number encoding
 
 ## Atomic steps (2026-12-14, ordered — checked off as completed)
 
-- [~] **A1. Board diagnosis** — ROOT CAUSE FOUND (2026-12-15): the assemble
+- [x] **A1. Board diagnosis** ✅ board-verified 2026-12-15 — ROOT CAUSE FOUND (2026-12-15): the assemble
   pipeline was `as + objcopy -O binary` with **no link step**, so
   PCREL_HI20/LO12_I (`la`), CALL_PLT (`call`) and JAL/BRANCH relocations were
   never applied. LEDs worked (lui+li only) but the puts loop jumped to garbage
@@ -53,8 +53,9 @@ Note: the currently-loaded firmware still shows the OLD phase-number encoding
   `.global _start` to 9 programs; regenerate `led_flash.hex` +
   `program_pkg.vhdl`). All 9 relocatable programs assemble+link cleanly
   (`mmu_test.s` pre-existing broken source — see Remaining work). Board
-  rebuild + program + UART verify pending. Board is programmed (SPI flash
-  never written).
+  rebuilt + programmed + UART verified 2026-12-15: `Phase 9 (Ethernet)` +
+  `LINK DOWN (no peer)` captured; `make test` exits 0. Board is programmed
+  (SPI flash never written).
 - [ ] **A2. Commit the WIP honestly** — `prog/assemble.py` (deprecated path,
   not to be committed as new work) and DDR3L WIP (`src/peripherals/ddr3l_controller.vhdl`
   + `sim/ddr3l_controller_tb.vhdl`, sim NOT PASS) remain uncommitted; verify
@@ -64,10 +65,12 @@ Note: the currently-loaded firmware still shows the OLD phase-number encoding
   above) in the firmware (`prog/led_flash.s` / `prog/spi_display.s`); rebuild;
   verify on the board (ramp 0x00→0x01→0x03→0x07→0x0F).
 - [ ] **A4. bram_loader wiring** — `src/peripherals/bram_loader.vhdl` (draft,
-  bug-fixed, NOT verified, NOT wired): add to `fusesoc.core` rtl fileset; wire in
-  `src/top.vhdl` (loader `reset_pulse` ORed into `rst_n`, loader wins); wire in
-  `src/fabric/system_bus.vhdl` (loader `we/addr/wdata/byte_en` ORed into `u_mem`,
-  loader wins). Rebuild green.
+  NOT verified, NOT wired; FSM pop bug fixed 2026-12-15): add to `fusesoc.core`
+  rtl fileset; wire in `src/top.vhdl` (loader `reset_pulse` ORed into `rst_n` for
+  the CPU+memory only — the loader's own `rst_n` port must be the btn-debounced
+  reset only, else its reset window aborts itself and the FIFO read pointer
+  resets); wire in `src/fabric/system_bus.vhdl` (loader `we/addr/wdata/byte_en`
+  ORed into `u_mem`, loader wins). Rebuild green.
 - [ ] **A5. GDB/JTAG loader** — host shim (Python, `prog/`): OpenOCD `irscan`/
   `drscan` over TCP (USER2, IR 0x03); per-cell writes (header → hi → lo), reset
   word + dummy word; then `riscv64-elf-gdb` client `load`. Verify on board.
@@ -107,7 +110,7 @@ Note: the currently-loaded firmware still shows the OLD phase-number encoding
 
 ## Untracked scratch (do NOT commit until verified)
 
-- `src/peripherals/bram_loader.vhdl` — draft (USER2 chain + async FIFO + core FSM + reset pulse), bug-fixed, NOT verified, NOT wired. Committed once A4 lands and it is verified.
+- `src/peripherals/bram_loader.vhdl` — draft (USER2 chain + async FIFO + core FSM + reset pulse), NOT verified, NOT wired. FSM pop bug (registered `fifo_rd_en` drifting the head/hi/lo assembly by one word) fixed 2026-12-15. Committed once A4 lands and it is verified.
 - `prog/spi_display.hex` — generated (from `spi_display.s`); commit only after SPI verification passes on the board.
 - `prog/assemble.py` (modified) — DEPRECATED tool, WIP left uncommitted intentionally (loss protection only).
 - `sim/ddr3l_controller_tb.vhdl` + `src/peripherals/ddr3l_controller.vhdl` (modified) — DDR3L WIP (bounded waits / debug report statements), sim NOT PASS, NOT wired; WIP snapshot `1d45d75` is committed; do not commit the extra WIP until the sim passes.

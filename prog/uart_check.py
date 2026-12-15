@@ -9,15 +9,49 @@ Defaults: port=/dev/ttyUSB1  timeout=30s  pattern="Phase"
 Exit 0 if the pattern appears within the window; exit 1 if it does not;
 exit 2 if the port cannot be opened.
 """
+import os
 import sys
+import termios
 import time
 
 try:
     import serial
+    HAVE_SERIAL = True
 except ImportError:
-    print("uart_check: pyserial not available — run with python3 (not .venv)",
-          file=sys.stderr)
-    sys.exit(2)
+    HAVE_SERIAL = False
+
+
+class RawReader:
+    """Minimal termios-based port reader (115200 8N1, blocking-lite).
+
+    Used when pyserial is unavailable (host toolchains often ship without it).
+    """
+
+    def __init__(self, port):
+        self.port = port
+        self.fd = None
+
+    def open(self):
+        self.fd = os.open(self.port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        attrs = termios.tcgetattr(self.fd)
+        attrs[0] = 0                       # iflag
+        attrs[1] = 0                       # oflag
+        attrs[2] = 0x03 | 0x04 | 0x08     # CS8 | CREAD | CLOCAL
+        attrs[3] = 0                       # local mode
+        termios.tcsetattr(self.fd, termios.TCSANOW, attrs)
+
+    def read(self, n):
+        try:
+            chunk = os.read(self.fd, n)
+            return chunk
+        except (BlockingIOError, OSError):
+            return b""
+
+    def close(self):
+        try:
+            os.close(self.fd)
+        except Exception:
+            pass
 
 
 def main():
@@ -25,11 +59,19 @@ def main():
     timeout = float(sys.argv[2]) if len(sys.argv) > 2 else 30.0
     pattern = sys.argv[3] if len(sys.argv) > 3 else "Phase"
 
-    try:
-        s = serial.Serial(port, 115200, timeout=1)
-    except Exception as e:
-        print(f"uart_check: cannot open {port}: {e}", file=sys.stderr)
-        sys.exit(2)
+    if HAVE_SERIAL:
+        try:
+            s = serial.Serial(port, 115200, timeout=1)
+        except Exception as e:
+            print(f"uart_check: cannot open {port}: {e}", file=sys.stderr)
+            sys.exit(2)
+    else:
+        try:
+            s = RawReader(port)
+            s.open()
+        except Exception as e:
+            print(f"uart_check: cannot open {port}: {e}", file=sys.stderr)
+            sys.exit(2)
 
     t0 = time.time()
     data = b""
@@ -39,6 +81,7 @@ def main():
         except Exception:
             break
         if not b:
+            time.sleep(0.02)
             continue
         data += b
         if pattern.encode() in data:
