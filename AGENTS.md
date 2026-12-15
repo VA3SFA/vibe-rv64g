@@ -32,26 +32,19 @@ Simulation runners live in `sim/` (`run_spi_sim.sh`, `run_uart_sim.sh`,
 `run_ddr3l_sim.sh`) and print self-checking `... TB: PASS` / `... TB: FAIL`
 markers. Testbench sources are `sim/*_tb.vhdl` (xsim).
 
-## Environment (verified — do not re-derive)
+## Environment
 
-- FuseSoC 2.4.7 + Edalize 0.6.8 in `.venv` (`source .venv/bin/activate.csh`
-  in a tcsh shell, or run `.venv/bin/fusesoc` directly with
-  `FUSESOC_CORES=. ./venv/bin/fusesoc run --target arty_a7 riscv_core`).
+- FuseSoC 2.4.7 + Edalize 0.6.8 in `.venv` 
 - Vivado 2021.1 at `/opt/Xilinx/Vivado/2021.1`. **Always source
   `settings64.csh` (tcsh) / `settings64.sh` (bash) before any vivado/xsct
   command.** A `libtinfo.so.5` symlink into Vivado's lib dir is required
   (system only ships libtinfo.so.6) — already in place; if it disappears,
   re-create it in `/opt/Xilinx/Vivado/2021.1/lib` pointing at libtinfo.so.6.
-- Shell in this harness is **tcsh**.
 - Board attached over USB: Digilent **FT2232H**. Channel A = JTAG
   (`/dev/ttyUSB0`, used by Vivado hw manager + `prog/program.tcl`);
   channel B = UART (`/dev/ttyUSB1`, 115200 8N1).
 - OpenOCD 0.12.0 installed (local config `/tmp/opencode/arty_a7_openocd.cfg`,
   25000 kHz) for the Phase-12 fabric USER1 chain smoke tests.
-- No RISC-V toolchain on the host → test programs are assembled either with
-  GNU-as (`rv64g` syntax, where available) or the custom assembler
-  `prog/assemble.py`. **Every `prog/*.s` test program must assemble cleanly
-  with BOTH assemblers** (see Testing conventions below).
 
 ## Hard rules
 
