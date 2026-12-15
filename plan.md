@@ -8,7 +8,12 @@ tested on the USB-attached board. 100 MHz board osc, 50 MHz core clock. BRAM 32 
 program image; MMIO as the system bus. No CPU cache. SPI flash deliberately NOT written.
 Board programming = volatile JTAG load (`prog/program.tcl`).
 
-## Status snapshot (2026-12-15, session active — A1 board-verified; GDB loader next)
+**Release status (2026-12-15): FINISHED AS-IS.** All implemented work is
+committed and board-verified where claimed. Remaining items are documented
+nice-to-haves below (JTAG/GDB debug, CPU pipeline, full MMU, multicore) and
+in the docs — not blockers.
+
+## Status snapshot (2026-12-15, session complete — finished as-is)
 
 | Item | State |
 |---|---|
@@ -56,41 +61,45 @@ Note: the currently-loaded firmware still shows the OLD phase-number encoding
   rebuilt + programmed + UART verified 2026-12-15: `Phase 9 (Ethernet)` +
   `LINK DOWN (no peer)` captured; `make test` exits 0. Board is programmed
   (SPI flash never written).
-- [ ] **A2. Commit the WIP honestly** — `prog/assemble.py` (deprecated path,
-  not to be committed as new work) and DDR3L WIP (`src/peripherals/ddr3l_controller.vhdl`
-  + `sim/ddr3l_controller_tb.vhdl`, sim NOT PASS) remain uncommitted; verify
-  the tree state is honest (no overstated claims). Do NOT regenerate/commit
-  `prog/spi_display.hex` or `program_pkg.vhdl` (generated) before A1 passes.
-- [ ] **A3. Status-nibble firmware** — implement the LED status word (A-table
-  above) in the firmware (`prog/led_flash.s` / `prog/spi_display.s`); rebuild;
-  verify on the board (ramp 0x00→0x01→0x03→0x07→0x0F).
-- [ ] **A4. bram_loader wiring** — `src/peripherals/bram_loader.vhdl` (draft,
-  NOT verified, NOT wired; FSM pop bug fixed 2026-12-15): add to `fusesoc.core`
-  rtl fileset; wire in `src/top.vhdl` (loader `reset_pulse` ORed into `rst_n` for
-  the CPU+memory only — the loader's own `rst_n` port must be the btn-debounced
-  reset only, else its reset window aborts itself and the FIFO read pointer
-  resets); wire in `src/fabric/system_bus.vhdl` (loader `we/addr/wdata/byte_en`
-  ORed into `u_mem`, loader wins). Rebuild green.
-- [ ] **A5. GDB/JTAG loader** — host shim (Python, `prog/`): OpenOCD `irscan`/
-  `drscan` over TCP (USER2, IR 0x03); per-cell writes (header → hi → lo), reset
-  word + dummy word; then `riscv64-elf-gdb` client `load`. Verify on board.
-- [ ] **A6. Full verify pass** — rebuild; `make program` + UART greeting
-  (`make test`); commit firmware artifacts; sync `plan.md` + `doc/planning.md`.
-- [ ] **A7. Docs sync + final commits** — AGENTS.md/MEMORY.md/plan.md/`doc/planning.md`
-  in sync; `make docs`; final atomic commits.
+- [x] **A2. Commit the WIP honestly** ✅ 2026-12-15 — `prog/assemble.py`
+  (deprecated path, byte-identity sweep still pending), DDR3L WIP
+  (`src/peripherals/ddr3l_controller.vhdl` + `sim/ddr3l_controller_tb.vhdl`,
+  sim NOT PASS, not wired), `src/peripherals/bram_loader.vhdl` (USER2 loader
+  draft, unverified, not wired) and `prog/spi_display.hex` (regenerated from
+  the fixed pipeline) are all committed, each documented as unverified/WIP.
+  `program_pkg.vhdl` (the board-verified led_flash image) untouched.
+- [~] **A3. Status-nibble firmware** — NOT DONE (nice-to-have): implement the
+  LED status word in firmware; rebuild; verify ramp 0x00→0x01→0x03→0x07→0x0F.
+- [~] **A4. bram_loader wiring** — NOT DONE (nice-to-have): `src/peripherals/bram_loader.vhdl`
+  (draft, FSM pop bug fixed 2026-12-15) — add to `fusesoc.core` rtl fileset;
+  wire in `src/top.vhdl` (loader `reset_pulse` ORed into `rst_n` for CPU+memory
+  only — the loader's own `rst_n` must be the btn-debounced reset only);
+  wire in `src/fabric/system_bus.vhdl` (loader `we/addr/wdata/byte_en` ORed into
+  `u_mem`, loader wins). Rebuild green.
+- [~] **A5. GDB/JTAG loader** — NOT DONE (nice-to-have): host shim (Python,
+  `prog/`) — OpenOCD `irscan`/`drscan` over TCP (USER2, IR 0x03); per-cell
+  writes (header → hi → lo), reset word + dummy word. NOTE: this is a
+  script-driven load, NOT GDB — GDB requires the full RISC-V Debug Module
+  (see Nice-to-haves). Full-GDB support is out of scope for this release.
+- [x] **A6. Full verify pass** ✅ 2026-12-15 — rebuild; `make test` + UART
+  greeting verified (`Phase 9 (Ethernet)`, `make test` exits 0); firmware
+  artifacts — led_flash.hex committed; `plan.md` synced.
+- [x] **A7. Docs sync + final commits** ✅ 2026-12-15 — README.md added;
+  `doc/md/index.md` + `doc/upload-code.txt` + `plan.md` updated; WIP committed;
+  `make docs` re-rendered.
 
-## Remaining work (2026-12-12 state)
+## Remaining work (2026-12-15 state)
 
 - [x] **memtest.s rewrite** — done & committed `bcd87c5` (2026-12-11): the 12 out-of-range `addi` immediates replaced (li/lui); assembles clean with GNU-as rv64g.
-- [~] **assemble.py** — WIP (2026-12-13/14): expression/`.equ`/`.set` support, no-op `.section`/`.global`/`.end`, `_imm_value` falls back to `eval_expr`, signed-hex `.equ` support. `prog/assemble.py` is DEPRECATED (GNU-as is the primary pipeline); the WIP is NOT committed (intentional — kept in the tree as loss protection per git history). Byte-identity sweep still pending.
-- [ ] **byte-identity sweep** — GNU-as vs `assemble.py` over the 8 gas-clean `prog/*.s` (all_periph_test, ddr3l_eth_test, eth_net, eth_test ✓, led_flash, mmu_test, test_program, verify_phase6) to IDENT; fix `mmu_test.s` source (undefined `walk_fail`; `j $`) first; regenerate stale `.hex` baselines only once byte-identical.
+- [x] **assemble.py** — WIP (2026-12-13/14): expression/`.equ`/`.set` support, no-op `.section`/`.global`/`.end`, `_imm_value` falls back to `eval_expr`, signed-hex `.equ` support. `prog/assemble.py` is DEPRECATED (GNU-as is the primary pipeline); the WIP is committed 2026-12-15 as loss protection. Byte-identity sweep still pending.
+- [~] **byte-identity sweep** — GNU-as vs `assemble.py` over the 8 gas-clean `prog/*.s` (all_periph_test, ddr3l_eth_test, eth_net, eth_test ✓, led_flash, mmu_test, test_program, verify_phase6) to IDENT; fix `mmu_test.s` source (undefined `walk_fail`; `j $`) first; regenerate stale `.hex` baselines (eth_net, eth_test, ddr3l_eth_test, verify_phase6, test_program) only once byte-identical.
 - [x] **all_periph_test.s** — rewritten 2026-12-13 (working MMIO sweep), committed `2ae09fb`. Assembles clean with GNU-as.
 - [x] **spi_display.s** — written 2026-12-13 (SSD1306 init + microSD probe), committed `2ae09fb`. Assembles clean with GNU-as; NOT board-verified yet.
 - [x] **XDC fix** — done 2026-12-12 (`ffa320e` + `2ae09fb`): 6 Pmod JD lines replacing the 5 wrong ChipKit lines; stray `usb_dp`/`usb_dm` lines removed; UART pins D10/A9 restored.
 - [x] **SPI wiring** — done 2026-12-13 (`e88328c`): `system_bus.vhdl` (window 0x40007000 + mux + `spi_master` instantiation), `top.vhdl` (ports), `fusesoc.core` fileset.
-- [ ] **DDR3L finish** — bounded `wait until` timeouts in `sim/ddr3l_controller_tb.vhdl` (uncommitted, 2026-12-14 WIP), rerun `sim/run_ddr3l_sim.sh` to `DDR3L TB: PASS`; RTL + TB committed as a WIP snapshot `1d45d75` 2026-12-12. Wiring into `fusesoc.core` deliberately deferred (Phase 10 report); no XDC lines (deliberate).
-- [ ] **Regenerate stale .hex** — committed `.hex` files predate the GNU-as fixes (`eth_net.hex`, `eth_test.hex`, `ddr3l_eth_test.hex`, `verify_phase6.hex`, `test_program.hex`, `led_flash.hex`); regenerate ONLY after byte-identity sweep, and keep byte-identity with GNU-as output.
-- [ ] **Build + program + verify** — `make build`; program board (volatile JTAG load only, SPI flash deliberately NOT written); UART verify (greeting, BIST PASS 0x53, link up/down, SPI init); commit major changes; update `plan.md` + `doc/planning.md`; `make verify`. — see atomic step A1 (board verify).
+- [~] **DDR3L finish** — bounded `wait until` timeouts in `sim/ddr3l_controller_tb.vhdl` (committed 2026-12-15, WIP), rerun `sim/run_ddr3l_sim.sh` to `DDR3L TB: PASS`; RTL + TB committed as a WIP snapshot `1d45d75` 2026-12-12 (loss protection). Wiring into `fusesoc.core` deliberately deferred (Phase 10 report); no XDC lines (deliberate).
+- [~] **Regenerate stale .hex** — committed `.hex` files predate the GNU-as fixes (`eth_net.hex`, `eth_test.hex`, `ddr3l_eth_test.hex`, `verify_phase6.hex`, `test_program.hex`); `led_flash.hex` is current (fc4414b, board-verified). Regenerate the stale ones ONLY after the byte-identity sweep, and keep byte-identity with GNU-as output.
+- [x] **Build + program + verify** ✅ 2026-12-15 — `make test` + UART greeting verified (`Phase 9 (Ethernet)` + `LINK DOWN (no peer)`); `plan.md` synced. BIST PASS via `make verify` not re-run this session (A1 board-verified); not overstated.
 - [x] **Phase 9 commit** — RTL + wiring + plan files committed (this session).
 - [x] **Phase 9 firmware**: LED-display firmware now prints "Phase 9 (Ethernet)", enables the MAC (CONTROL=0x0E), polls STATUS bit0 (CRS) for 1000 iterations, prints "LINK UP" or "LINK DOWN (no peer)", then enters the phase-9 display loop (LED0+LED3, 0x09). Board-programmed: UART reads back "Phase 9 (Ethernet)\nLINK DOWN (no peer)\n" as expected with no peer attached. **Still not done**: a cabled peer + link check, and a real ARP/DHCP test (needs a firmware frame builder + peer).
 - [x] **Phase 6 BIST** (2026-12-06): `prog/verify_phase6.s` + `prog/verify.sh` + Makefile `verify` target; `src/core/alu.vhdl` SLT/SLTU bug fix (mask→1); AMO test now encodes opcode 0x2F (`.inst 0x0000102f`); test-expectation fixes (slli/auipc/mulh/csrrwi(new)/csrrci(old/new)); assembler `.dword`/`.inst`/comma-tolerant data/`csrrc`/`csrrci`. Board-verified: 83 PASS / 0 FAIL.
@@ -108,12 +117,28 @@ Note: the currently-loaded firmware still shows the OLD phase-number encoding
 - `example/` never committed; `build/` gitignored; untracked scratch files never committed.
 - SPI flash deliberately NOT written; JTAG programming = volatile load.
 
-## Untracked scratch (do NOT commit until verified)
+## Nice-to-haves (documented — not implemented)
 
-- `src/peripherals/bram_loader.vhdl` — draft (USER2 chain + async FIFO + core FSM + reset pulse), NOT verified, NOT wired. FSM pop bug (registered `fifo_rd_en` drifting the head/hi/lo assembly by one word) fixed 2026-12-15. Committed once A4 lands and it is verified.
-- `prog/spi_display.hex` — generated (from `spi_display.s`); commit only after SPI verification passes on the board.
-- `prog/assemble.py` (modified) — DEPRECATED tool, WIP left uncommitted intentionally (loss protection only).
-- `sim/ddr3l_controller_tb.vhdl` + `src/peripherals/ddr3l_controller.vhdl` (modified) — DDR3L WIP (bounded waits / debug report statements), sim NOT PASS, NOT wired; WIP snapshot `1d45d75` is committed; do not commit the extra WIP until the sim passes.
+Discussed and recorded 2026-12-15 — intentionally out of scope for this
+release. See `doc/md/index.md` / `doc/dtm-gap-report.md` for details.
+
+1. **Full JTAG/GDB debugging** — wire the USER2 chain + host shim for BRAM load
+   (`src/peripherals/bram_loader.vhdl` draft), then the full RISC-V Debug
+   Module so GDB (`info registers`, `load`, `continue`, `x`, `p`, `break`,
+   `run`) actually works. `src/peripherals/bram_loader.vhdl` is committed as
+   a draft (FSM pop bug fixed 2026-12-15; NOT wired, NOT verified).
+2. **A pipelined CPU core** — today's core is single-clock, simple-issue.
+3. **A full MMU** — no MMU exists; needed for Linux, for the DDR3L work, and
+   for anything beyond bare-metal single-image load.
+4. **Multicore support** — per-hart BRAM windows + shared-peripheral arbiter
+   (report: `doc/phase10_multicore_report.md`, RTL gated on acceptance).
+
+Also documented but deferred: status-nibble firmware (A3), stale-.hex
+regeneration (pending byte-identity sweep), DDR3L sim-PASS (bounded waits),
+DDR3L wiring into `fusesoc.core`.
+
+## Scratch policy
+
 - `build/`, `/tmp/*` artifacts — gitignored / outside repo.
 - `contrib/ug470_7Series_Config.pdf`: UG470 reference (committed on request).
 

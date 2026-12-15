@@ -12,7 +12,7 @@ MMIO GPIO + JTAG + XADC with buffer, FuseSoC build using Xilinx tools at /opt/Xi
 after sourcing settings64.*, sample config in example/ never committed, plan file +
 progress tracking, commit major changes, test RTL on the board).
 
-## Verified Project State (updated 2026-12-04)
+## Verified Project State (updated 2026-12-15)
 
 - **2026-11-26 audit**: repo had two parallel unimplemented trees (`src/` per plan.md +
   `fusesoc.core`; `rtl/` per `riscv.core`), placeholder/stub RTL (no CPU core, 32-bit
@@ -476,6 +476,35 @@ progress tracking, commit major changes, test RTL on the board).
 
 ## Progress Log
 
+- **2026-12-15**: RELEASE — project finished as-is.
+  - A1 (board diagnosis) COMPLETE and committed `85304f5`: the assemble
+    pipeline was missing the link step (`as` → `objcopy` with no `ld`), so
+    PCREL_HI20/LO12_I (`la`), CALL_PLT (`call`) and JAL/BRANCH relocations
+    were never applied — LEDs worked (lui+li) but the puts loop jumped to
+    garbage → silent UART. Fixed in `fc4414b` (add `riscv64-elf-ld -Ttext=0`;
+    `.global _start` in 9 programs; `led_flash.hex` + `program_pkg.vhdl`
+    regenerated). Board rebuilt + programmed + verified 2026-12-15:
+    `Phase 9 (Ethernet)` + `LINK DOWN (no peer)` captured; `make test` exits 0.
+  - `prog/uart_check.py` gained a termios/RawReader fallback so it works when
+    pyserial is unavailable; pyserial still preferred.
+  - `src/peripherals/bram_loader.vhdl` draft audited: FSM pop bug found (the
+    registered `fifo_rd_en` drifted the head/hi/lo assembly by one word);
+    fixed by making `fifo_rd_en` combinational (gated on non-empty + no reset
+    window + out-of-reset). Draft still NOT wired, NOT verified — see
+    Nice-to-haves.
+  - All WIP committed (assemble.py deprecated path, DDR3L RTL+TB, bram_loader
+    draft, spi_display.hex regenerated from the fixed pipeline — A1 passed,
+    so the committed program_pkg.vhdl (led_flash) was left untouched).
+    Committed `.hex` baselines that predate the fix (eth_net, eth_test,
+    ddr3l_eth_test, verify_phase6, test_program) are stale — do NOT regenerate
+    until the byte-identity sweep passes.
+  - Release commit: README.md added (architecture + board use + nice-to-haves),
+    `doc/md/index.md` rewritten (architecture, MMIO map, status, nice-to-haves),
+    `doc/upload-code.txt` updated (GNU-binutils pipeline), plan.md synced.
+    `make docs` re-rendered.
+  - Nice-to-haves (documented, not implemented): full JTAG/GDB debugging
+    (USER2 chain + host shim + RISC-V Debug Module), pipelined CPU core,
+    full MMU (needed for Linux and the DDR3L work), multicore support.
 - **2026-12-12**: Session active — assembler byte-identity sweep.
   - `prog/assemble.py`: gas-identical `li` (addi / single lui / lui+addiw; 64-bit rejected like gas), `mv`, `la` (always auipc+addi), branch pseudos (beqz/bnez/blez/bgez/bltz/bgtz) implemented; byte-identity VERIFIED against the GNU-as pipeline on `gtest2.s` and `eth_test.s` (scratch checker `/tmp/opencode/asmcheck/ident.py`, deliberately uncommitted). Encode tails confirmed: ecall 0x00000073, ebreak 0x00100073, mret 0x01800073, wfi 0x00500073, fence 0x0000000f, fence.i 0x0010000f.
   - Sweep state: GNU-as clean 9/9; byte-identity so far: `eth_test.s` IDENT. Root cause found for the `led_flash.s` DIFF: gas pads each `.asciz` string END to a 4-byte boundary (odd gap → one `0x00` byte, then 2-byte `c.nop` = bytes `01 00`); `assemble.py` must replicate this. Remaining: `-0x100` literals, `j $`, `.section/.global/.end` no-ops, `.equ`, and `mmu_test.s` source fixes (undefined `walk_fail`; `j $`).

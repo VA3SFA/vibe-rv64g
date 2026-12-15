@@ -1,113 +1,116 @@
 Uploading code to the RISC-V core
 ================================
 
-This is the current (hand-assembled) flow, plus the notes for the future
-compiler-based flow. All commands are run from the repository root, and all
-build/programming steps need the Vivado settings sourced first:
+This is the current flow: GNU binutils (riscv64-elf-*) → flat binary →
+prog/make_pkg.py → .hex + the VHDL package that initializes BRAM.
+All commands are run from the repository root; build/programming steps need
+the Vivado settings sourced first:
 
   source /opt/Xilinx/Vivado/2021.1/settings64.csh
+
+The 32 KiB BRAM (base 0x00000000, 4096 x 64-bit cells) is what the CPU
+executes; the image is little-endian and starts at address 0.
 
 
 1. Write or edit the test program
 
-   The program is hand-assembled RV64IM in prog/led_flash.s (no RISC-V
-   toolchain is installed). If you change the program, edit prog/led_flash.s.
-
-   To make a NON-default program, do it the same way in another file, e.g.
-   prog/my_app.s, and regenerate the files with step 2.
-
-   NOTE: the 32 KiB BRAM (base 0x00000000) is what the CPU executes; the
-   current program starts at 0x00000000 and fits comfortably inside it.
+   The programs are hand-assembled RV64IM in prog/*.s (GNU as, rv64g syntax).
+   To make a NEW program, copy prog/led_flash.s to prog/my_app.s and edit it.
 
 
 2. Assemble the program into hex + the VHDL package that initializes BRAM
 
-   python3 prog/assemble.py prog/led_flash.s prog/led_flash.hex src/fabric/program_pkg.vhdl
+   The Makefile does this for you (as → ld → objcopy -O binary → make_pkg.py):
 
-   This produces:
-     - prog/led_flash.hex      - one 32-bit word per line (the binary image)
-     - src/fabric/program_pkg.vhdl - the BRAM initializer (prog_init) used by memory.vhdl
+   make assemble SRC=prog/my_app.s
 
-   Do NOT hand-edit program_pkg.vhdl; it is generated.
+   You get:
+     - prog/my_app.hex          - one 32-bit word per line
+     - src/fabric/program_pkg.vhdl - the BRAM initializer (prog_init) used by
+                                    memory.vhdl
+
+   NOTE: make_pkg.py overwrites src/fabric/program_pkg.vhdl — that is the
+   default BRAM image for the whole design. Only do this step for the image
+   you want in the NEXT build. Do NOT hand-edit program_pkg.vhdl; it is
+   generated.
+
+   For a non-default image you only want to BUILD into .hex (without
+   clobbering the committed program_pkg.vhdl), assemble manually:
+
+   /opt/toolchain/riscv64/bin/riscv64-elf-as prog/my_app.s -o build/tmp/my_app.o
+   /opt/toolchain/riscv64/bin/riscv64-elf-ld -Ttext=0 -o build/tmp/my_app.elf build/tmp/my_app.o
+   /opt/toolchain/riscv64/bin/riscv64-elf-objcopy -O binary build/tmp/my_app.elf build/tmp/my_app.bin
+   python3 prog/make_pkg.py build/tmp/my_app.bin prog/my_app.hex /tmp/my_app_pkg.vhdl
+
+   (The last argument is only the .vhdl side-effect; point it at a scratch
+   path if you don't want it overwritten.)
 
 
-3. Rebuild the bitstream
+3. Rebuild the bitstream (the generated program_pkg.vhdl is compiled in)
 
-   .venv/bin/fusesoc run --target arty_a7 riscv_core
-
-   (The venv FuseSoC needs the Vivado settings sourced and
-    FUSESOC_CORES=. in the environment, so the core is found:)
-
-   source /opt/Xilinx/Vivado/2021.1/settings64.csh
-   source .venv/bin/activate
-   FUSESOC_CORES=. fusesoc run --target arty_a7 riscv_core
+   make build        # or: make build SRC=prog/my_app.s
 
    The bitstream lands at:
 
    build/riscv_core_0/arty_a7-vivado/riscv_core_0.runs/impl_1/top.bit
 
 
-4. Start a UART reader (board boots IMMEDIATELY at the end of programming,
-   and the current test program prints the greeting once at boot — so the
-   reader must be listening before step 5):
+4. Start a UART reader BEFORE programming
 
-   python3 -c "import serial; print(serial.Serial('/dev/ttyUSB1', 115200, timeout=0.5).read_all())"
+   The board boots immediately at the end of programming, and the firmware
+   prints its greeting once — so the reader must be listening first:
 
-   (Any 115200 8N1 reader works; the greeting is a one-shot, not a log.)
+   python3 prog/uart_check.py /dev/ttyUSB1 180 "Phase"
 
-
-5. Program the board
-
-   This uses the on-board FT2232H USB-JTAG (volatile load). It does NOT
-   touch the Quad-SPI flash:
-
-   vivado -mode batch -source prog/program.tcl
-
-   Success looks like "End of startup status: HIGH" from the hw_manager
-   output and the greeting text on the UART. The active program now runs
-   on the board until the power is cycled.
+   (Or run prog/test.sh, which does reader + programming in one step.)
 
 
-6. Optionally: verify the program on the UART and with the board
+5. Program the board (volatile JTAG load — never writes SPI flash)
 
-   - UART /dev/ttyUSB1 should print "LED flash test" then run the LED
-     rotation (one mono LED at a time, ~42 ms period).
-   - Toggle sw[0..3]: mono LEDs mirror the switches.
+   make program
+
+   Vivado hw_manager output shows "End of startup status: HIGH" and the
+   greeting text appears on UART.
 
 
-Compiler-built code (future — needs a RISC-V toolchain)
------------------------------------------------------
+6. Verify on the UART
 
-The current flow is hand-assembled assembly. A real C toolchain is NOT
-installed; to use compiler-built code you would:
+   The firmware prints "Phase N (<name>)" at boot, then runs its phase
+   self-test:
 
-  1. Install a freestanding RISC-V toolchain, e.g.:
-       sudo apt install gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf
-  2. Write a freestanding C program + a linker script whose .text and
-     .data fit in the 32 KiB BRAM window (0x00000000-0x00007FFF), then
-  3. build with something like:
-       riscv64-unknown-elf-gcc -nostdlib -T link.ld -o app.elf app.c
-       riscv64-unknown-elf-objcopy -O binary app.elf prog/app.bin
-  4. Wrap the resulting binary into the BRAM initializer
-     (src/fabric/program_pkg.vhdl) — the same generator idea as
-     prog/assemble.py — then rebuild and program as above.
+   - UART /dev/ttyUSB1: "Phase 9 (Ethernet)" + "LINK DOWN (no peer)" (expected
+     with no cabled peer).
+   - LEDs render the phase/status word (LED0 = bit 0, ..., LED3 = bit 3).
+
+
+Compiler-built code (toolchain exists — GNU binutils is installed)
+------------------------------------------------------------------
+
+A full C compiler (riscv64-elf-gcc) is NOT installed; only binutils
+(as/ld/objcopy) are. Everything is hand-assembled .s today. If a compiler is
+added later, write a freestanding C program + linker script whose .text fits
+the 32 KiB BRAM window (0x00000000-0x00007FFF), then wrap the resulting
+binary with prog/make_pkg.py exactly as above.
 
 
 Flash vs. RAM vs. JTAG (what "programmed" means on this board)
 ------------------------------------------------------------
 
-- JTAG (what `vivado -mode batch -source prog/program.tcl` does):
-  writes the bitstream to the FPGA's config logic over the FT2232H.
-  VOLATILE — lost on power cycle.
-- Quad-SPI Flash (JP1 / boot): currently NOT written or used by this
-  flow. Programming the flash requires a write_cfgmem-style config-memory
-  write, which is not part of the default flow and is NOT something this
-  script does.
+- JTAG (what `make program` does): writes the bitstream to the FPGA's config
+  logic over the FT2232H. VOLATILE — lost on power cycle.
+- Quad-SPI Flash: currently NOT written or used by this flow. Programming
+  the flash requires a write_cfgmem-style config-memory write, which is not
+  part of the default flow and is deliberately never done.
 
 
 Notes
 -----
-- The one-shot greeting in the current test program is a boot-time event;
-  do not expect it to repeat.
-- The board also has 256 MB of DDR3L that is not yet wired (Phase 7).
-  The program you upload today executes entirely from the 32 KiB on-chip BRAM.
+- The one-shot greeting is a boot-time event; do not expect it to repeat.
+- 256 MB DDR3L is not wired into the design (Phase 7 WIP) — the program you
+  upload today executes entirely from the 32 KiB on-chip BRAM.
+- Committed .hex baselines (eth_net.hex, eth_test.hex, verify_phase6.hex,
+  test_program.hex, ddr3l_eth_test.hex) predate the 2026-12-15 GNU-as
+  pipeline fix and are STALE. prog/led_flash.hex is current. Regenerate
+  before use.
+TXTEOF
+wc -l doc/upload-code.txt
