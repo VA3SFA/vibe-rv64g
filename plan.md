@@ -8,7 +8,7 @@ tested on the USB-attached board. 100 MHz board osc, 50 MHz core clock. BRAM 32 
 program image; MMIO as the system bus. No CPU cache. SPI flash deliberately NOT written.
 Board programming = volatile JTAG load (`prog/program.tcl`).
 
-## Status snapshot (2026-12-14, session active — board verify + GDB loader)
+## Status snapshot (2026-12-15, session active — board verify + GDB loader)
 
 | Item | State |
 |---|---|
@@ -18,7 +18,7 @@ Board programming = volatile JTAG load (`prog/program.tcl`).
 | Phase 8 — doc/ package (md + pdf + html) | ✅ written (`doc/md/index.md` → `doc/pdf/index.pdf` + `doc/html/index.html`) |
 | Phase 9 — Ethernet MAC | 🟡 RTL + sim + build green. Firmware: `prog/eth_net.s` (ARP/DHCP/ping) + `eth_test.s` rewritten for GNU-as (`mv/li/la` conversion, numeric CSRs 0xBDF/0x4D0, TX_START offset fix) — **9/9 programs assemble clean with GNU-as** (`memtest.s` fixed, commit `bcd87c5`); byte-identity sweep (GNU-as vs `assemble.py`) in progress. UART verified "Phase 9 (Ethernet)" + "LINK DOWN (no peer)" (expected — no cabled peer). **Link not board-verified**; ARP/DHCP/ping needs a cabled peer + a build with the fixed firmware. Committed `.hex` files are STALE (pre-fix) — regenerate before use. |
 | Phase 10 — multi-core | 🟡 **engineering report written** 2026-12-06 (`doc/phase10_multicore_report.md`): hybrid per-hart BRAM windows + shared-peripheral arbiter; ~3–4 wk; A-extension (LR/SC/AMO) is a prerequisite; RTL gated on report acceptance. Also fixes Phase 7's window/sharing discipline |
-| Phase 11 — SPI display | 🟡 RTL + self-checking sim PASS. **Wiring DONE (2026-12-13)**: `system_bus.vhdl` (window 0x40007000 + mux + `spi_master` instantiation), `top.vhdl` (sclk/mosi/miso/cs_n/dc/res_n ports), `constraints/arty_a7.xdc` (Pmod JD pins), `fusesoc.core` fileset. Firmware `prog/spi_display.s` + `prog/all_periph_test.s` exist and **assemble clean with GNU-as** (verified 2026-12-13). **Build DONE (2026-12-14, green).** Board programmed 2026-12-14: LEDs show `1011` (CPU alive) but **UART silent — 0 bytes captured**; SPI not yet verified on the board. **Board diagnosis in progress (atomic step A1).** |
+| Phase 11 — SPI display | 🟡 RTL + self-checking sim PASS. **Wiring DONE (2026-12-13)**: `system_bus.vhdl` (window 0x40007000 + mux + `spi_master` instantiation), `top.vhdl` (sclk/mosi/miso/cs_n/dc/res_n ports), `constraints/arty_a7.xdc` (Pmod JD pins), `fusesoc.core` fileset. Firmware `prog/spi_display.s` + `prog/all_periph_test.s` exist and **assemble clean with GNU-as** (verified 2026-12-13). **Build DONE (2026-12-14, green).** 2026-12-14 board: LEDs show `1011` but **UART silent — 0 bytes captured**. 2026-12-15: root cause found (pipeline missing link step); fixed + committed `fc4414b`; rebuild + program + verify in progress. (SPI sim PASS; not board-verified.) |
 | Core extension honesty | Core implements RV64I + M + Zicsr + Zifencei + traps + timer + CSRs; A (LR/SC/AMO) decoded but NOT executed; F/D/C/S/U/PMP deferred |
 | Phase 12 — hardware JTAG chain (Option A) | ✅ RTL + build + board verified (echo test passes: 0xA5A5A5A5, 0x00000001, 0xDEADBEEF, 0xFFFFFFFF, 0x01234567) |
 
@@ -45,9 +45,15 @@ Note: the currently-loaded firmware still shows the OLD phase-number encoding
 
 ## Atomic steps (2026-12-14, ordered — checked off as completed)
 
-- [~] **A1. Board diagnosis** — board alive (LEDs `1011`) but UART silent. Trace
-  the puts loop / UART TX path (STATUS decode, TX FSM, tx_pin routing) and the
-  GPIO-write path; fix; verify greeting over UART. Board is programmed (SPI flash
+- [~] **A1. Board diagnosis** — ROOT CAUSE FOUND (2026-12-15): the assemble
+  pipeline was `as + objcopy -O binary` with **no link step**, so
+  PCREL_HI20/LO12_I (`la`), CALL_PLT (`call`) and JAL/BRANCH relocations were
+  never applied. LEDs worked (lui+li only) but the puts loop jumped to garbage
+  → silent UART. Fixed in `fc4414b` (add `riscv64-elf-ld -Ttext=0`; add
+  `.global _start` to 9 programs; regenerate `led_flash.hex` +
+  `program_pkg.vhdl`). All 9 relocatable programs assemble+link cleanly
+  (`mmu_test.s` pre-existing broken source — see Remaining work). Board
+  rebuild + program + UART verify pending. Board is programmed (SPI flash
   never written).
 - [ ] **A2. Commit the WIP honestly** — `prog/assemble.py` (deprecated path,
   not to be committed as new work) and DDR3L WIP (`src/peripherals/ddr3l_controller.vhdl`
