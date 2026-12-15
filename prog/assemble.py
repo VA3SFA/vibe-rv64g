@@ -115,6 +115,7 @@ class Asm:
     def __init__(self):
         self.raw = []           # raw records in order: {kind, ...}
         self.labels = {}
+        self.eqs = {}           # .equ/.set constants
         self.instructions = []  # final: {addr, text(op,rest)}
         self.data = []          # (addr, bytes)
 
@@ -129,7 +130,19 @@ class Asm:
                 self.raw.append({"kind": "label", "name": m.group(1), "line": lineno})
                 continue
             if line.startswith(".org"):
-                self.raw.append({"kind": "org", "target": int(line.split()[1], 0), "line": lineno})
+                self.raw.append({"kind": "org",
+                                 "target": self.eval_expr(line.split(None, 1)[1], lineno),
+                                 "line": lineno})
+                continue
+            w0 = line.split()[0]
+            if w0 in (".section", ".global", ".end"):
+                # no-op: GNU-as lays everything out in one flat .text image here
+                continue
+            if w0 in (".equ", ".set"):
+                m = re.match(r"^\.(?:equ|set)\s+([A-Za-z_][A-Za-z0-9_.]*)\s*,\s*(.+?)\s*$", line)
+                if not m:
+                    raise AsmError(f"line {lineno}: bad .equ/.set: {line!r}")
+                self.raw.append({"kind": "equ", "name": m.group(1), "expr": m.group(2), "line": lineno})
                 continue
             if line.startswith(".asciz"):
                 m = re.match(r'\.asciz\s+"((?:[^"\\]|\\.)*)"\s*$', line)
@@ -143,15 +156,21 @@ class Asm:
                 continue
             if line.startswith(".byte"):
                 parts = re.split(r"[\s,]+", line.split(None, 1)[1])
-                self.raw.append({"kind": "byte", "values": [int(p, 0) & 0xff for p in parts if p], "line": lineno})
+                self.raw.append({"kind": "byte",
+                                 "values": [self.eval_expr(p, lineno) & 0xff for p in parts if p],
+                                 "line": lineno})
                 continue
             if line.startswith(".word"):
                 parts = re.split(r"[\s,]+", line.split(None, 1)[1])
-                self.raw.append({"kind": "word", "values": [int(p, 0) for p in parts if p], "line": lineno})
+                self.raw.append({"kind": "word",
+                                 "values": [self.eval_expr(p, lineno) for p in parts if p],
+                                 "line": lineno})
                 continue
             if line.startswith(".dword"):
                 parts = re.split(r"[\s,]+", line.split(None, 1)[1])
-                self.raw.append({"kind": "dword", "values": [int(p, 0) for p in parts if p], "line": lineno})
+                self.raw.append({"kind": "dword",
+                                 "values": [self.eval_expr(p, lineno) for p in parts if p],
+                                 "line": lineno})
                 continue
             if line.startswith(".inst"):
                 parts = line.split()[1:]
@@ -268,14 +287,6 @@ class Asm:
     # ---------- pass 3: encode ----------
     def _imm_value(self, token):
         token = token.strip()
-        if token in self.labels:
-            return self.labels[token]
-        if re.match(r"^0x[0-9a-fA-F]+$", token):
-            return int(token, 16)
-        if re.match(r"^0o[0-7]+$", token):
-            return int(token, 8)
-        if re.match(r"^-?[0-9]+$", token):
-            return int(token)
         m = re.match(r"^'(\\[nrt]|[^'])'$", token)
         if m:
             c = m.group(1)
@@ -290,13 +301,17 @@ class Asm:
         m = re.match(r"^'x([0-9a-fA-F]+)'$", token)
         if m:
             return int(m.group(1), 16)
-        raise AsmError(f"cannot parse immediate: {token!r}")
+        # labels, .equ constants, signed hex/octal/decimal, arithmetic
+        return self.eval_expr(token)
 
     def _mem_operand(self, token):
-        m = re.match(r"^(-?(?:0x[0-9a-fA-F]+|[0-9]+|'(\\[nrt]|[^'])'|'x[0-9a-fA-F]+'))\(([^)]+)\)$", token.strip())
+        m = re.match(r"^([^\s()]*)\(([^)]+)\)$", token.strip())
         if not m:
             raise AsmError(f"bad memory operand: {token!r}")
-        return self._imm_value(m.group(1)), reg(m.group(3))
+        off_s = m.group(1)
+        # offset may be numeric, a .equ constant, a label, or an expression
+        imm = 0 if off_s == "" else self._imm_value(off_s)
+        return imm, reg(m.group(3))
 
     def _csr_value(self, token):
         token = token.strip().lower()
@@ -306,7 +321,7 @@ class Asm:
                  "mtime": 0xbdf, "mtimecmp": 0x4d0, "mhartid": 0xf14}
         if token in names:
             return names[token]
-        if re.match(r"^0x[0-9a-fA-F]+$", token):
+        if re.match(r"^-?0x[0-9a-fA-F]+$", token):
             return int(token, 16)
         if re.match(r"^-?[0-9]+$", token):
             return int(token)
